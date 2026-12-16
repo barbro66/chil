@@ -131,18 +131,39 @@ enum Helper {
 
         let words = try await NativeWords.recognise(video: video, language: language) { print($0) }
         if words.isEmpty { throw WordsError("No words were recognised in this clip. Check that the language (\(NativeWords.name(language))) is right.") }
-        let list = words.map { ["w": $0.w, "t0": ($0.t0 * 100).rounded() / 100, "t1": ($0.t1 * 100).rounded() / 100, "p": ($0.p * 100).rounded() / 100] as [String: Any] }
+        let list = words.map { w -> [String: Any] in
+            var d: [String: Any] = ["w": w.w, "t0": (w.t0 * 100).rounded() / 100, "t1": (w.t1 * 100).rounded() / 100, "p": (w.p * 100).rounded() / 100]
+            if let sp = w.sp { d["sp"] = SpeakerTurns.name(sp); d["ov"] = w.ov }
+            return d
+        }
         try JSONSerialization.data(withJSONObject: list).write(to: work.appendingPathComponent("asr_native.json"))
         let whisper = Recogniser.chosen == .whisper
-        var txt = whisper ? "== Whisper speech recognition (\(NativeWords.name(language))). A word with ? after it was heard with low confidence. ==\n" : "== macOS speech recognition (\(NativeWords.name(language))) ==\n"; var line: [SpokenWord] = []; var last: Double? = nil
-        func flush() { if let f = line.first { txt += String(format: "%7.2f  ", f.t0) + line.map { String(format: "%@@%.2f%@", $0.w, $0.t0, $0.p < 0.5 ? "?" : "") }.joined(separator: " ") + "\n" }; line = [] }
+        let told = words.contains { $0.sp != nil }
+        var txt = whisper ? "== Whisper speech recognition (\(NativeWords.name(language))). A word with ? after it was heard with low confidence. ==\n" : "== macOS speech recognition (\(NativeWords.name(language))) ==\n"
+        if told { txt += "== Each line starts with the voice (A, B, ...) told apart by sound; see speakers.txt. Words in [ ] were said while another voice was speaking. ==\n" }
+        var line: [SpokenWord] = []; var last: Double? = nil
+        func flush() {
+            guard let f = line.first else { return }
+            var parts: [String] = []
+            for (i, w) in line.enumerated() {
+                let open = w.ov && (i == 0 || !line[i - 1].ov), close = w.ov && (i == line.count - 1 || !line[i + 1].ov)
+                parts.append((open ? "[" : "") + String(format: "%@@%.2f%@", w.w, w.t0, w.p < 0.5 ? "?" : "") + (close ? "]" : ""))
+            }
+            txt += String(format: "%7.2f  ", f.t0) + (told ? (f.sp.map { SpeakerTurns.name($0) } ?? "?") + "  " : "") + parts.joined(separator: " ") + "\n"; line = []
+        }
         for w in words {
             if let l = last, w.t0 - l > 0.45 { flush(); txt += String(format: "         (gap %.1f)\n", w.t0 - l) }
+            else if told, let p = line.last, p.sp != w.sp { flush() }
             line.append(w); last = w.t1
         }
         flush()
         try txt.write(to: work.appendingPathComponent("asr.txt"), atomically: true, encoding: .utf8)
         print("words: \(words.count)")
+        let spk = work.appendingPathComponent("speakers.txt")
+        if told {
+            try SpeakerTurns.text(SpeakerTurns.last).write(to: spk, atomically: true, encoding: .utf8)
+            print("voices: \(Set(SpeakerTurns.last.map { $0.speaker }).count), overlaps: \(SpeakerTurns.overlaps(SpeakerTurns.last).count)")
+        } else { try? FileManager.default.removeItem(at: spk) }
 
         let sil = await silences(video: video)
         try sil.map { String(format: "%8.2f %8.2f %6.2f\n", $0.0, $0.1, $0.1 - $0.0) }.joined().write(to: work.appendingPathComponent("silences.txt"), atomically: true, encoding: .utf8)

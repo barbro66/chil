@@ -19,7 +19,8 @@ Status: an early version, used by a few people. Expect faults.
 - Trims a section to a new video with its own transcript.
 - Prints the transcript with stills, or saves it as a PDF. An export window lets you choose what goes in and shows the pages first. It can blur heads in the stills, or show people as flat shapes, and replace names in the text. These covers are worked out on the Mac and can miss a person, so check each still before you share the file.
 - Exports a web viewer: a folder with one page, the video and the stills.
-- Makes a talk-only transcript on the Mac, with the speech recognition in macOS.
+- Makes a talk-only transcript on the Mac, with the speech recognition in macOS or with Whisper (downloaded once, then run on the Mac).
+- Can tell speakers apart by voice and mark overlapping talk with square brackets, also on the Mac. A letter is a voice, not a person, and the words of the quieter voice in an overlap are often missing.
 - Makes a first-pass Mondada transcript (speakers, embodied conduct, stills) with a language model.
 
 ## Install

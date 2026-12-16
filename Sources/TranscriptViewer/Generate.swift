@@ -170,6 +170,9 @@ struct GenerateChoice: View {
             Picker("Speech recognition", selection: Binding(get: { Recogniser.chosen }, set: { Recogniser.chosen = $0; s.objectWillChange.send() })) {
                 ForEach(Recogniser.allCases) { Text($0.label).tag($0) }
             }.font(Th.ui(13)).frame(maxWidth: 520, alignment: .leading)
+            Toggle(isOn: Binding(get: { SpeakerTurns.on }, set: { SpeakerTurns.on = $0; s.objectWillChange.send() })) {
+                Text("Tell speakers apart by voice and mark overlapping talk (on this Mac; a small download the first time)").font(Th.ui(13)).foregroundStyle(Th.fg)
+            }.toggleStyle(.checkbox)
             Picker("Language of the talk", selection: Binding(get: { s.genLanguage }, set: { s.genLanguage = $0 })) {
                 ForEach(NativeWords.languages, id: \.id) { Text($0.name).tag($0.id) }
             }.font(Th.ui(13)).frame(maxWidth: 300, alignment: .leading)

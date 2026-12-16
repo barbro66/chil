@@ -3,7 +3,12 @@ import Speech
 import AppKit
 
 /// The words of a clip from the speech recognition built into macOS. Nothing leaves the Mac, and no other program is needed.
-struct SpokenWord { var w: String; var t0: Double; var t1: Double; var p: Double = 1 }      // p: how sure the recogniser was (Whisper only)
+struct SpokenWord {
+    var w: String; var t0: Double; var t1: Double
+    var p: Double = 1       // how sure the recogniser was (Whisper only)
+    var sp: Int? = nil      // speaker number from the sound, when speakers are told apart
+    var ov = false          // said while another voice was speaking
+}
 
 struct WordsError: LocalizedError { let text: String; init(_ t: String) { text = t }; var errorDescription: String? { text } }
 
@@ -35,6 +40,15 @@ enum NativeWords {
         say("Reading the sound")
         let audio = try await extractAudio(from: video)
         defer { try? FileManager.default.removeItem(at: audio) }
+        let words = try await plainWords(audio: audio, language: language, say: say)
+        SpeakerTurns.last = []
+        guard SpeakerTurns.on, !words.isEmpty else { return words }
+        let turns = try await SpeakerTurns.find(audio: audio, say: say)
+        SpeakerTurns.last = turns
+        return SpeakerTurns.label(words, turns: turns)
+    }
+
+    static func plainWords(audio: URL, language: String, say: @escaping (String) -> Void) async throws -> [SpokenWord] {
         if Recogniser.chosen == .whisper { return try await WhisperWords.recognise(audio: audio, language: language, say: say) }
         let locale = Locale(identifier: language)
         if #available(macOS 26.0, *) {
@@ -98,14 +112,24 @@ enum NativeWords {
 
     /// The transcript file for the words alone: a new line at each pause or sentence end, with the longer pauses on lines of their own.
     static func sidecar(words: [SpokenWord], videoName: String, duration: Double, size: CGSize, language: String) -> String {
-        var lines: [(Double, Double, String)] = []
         var cur: [SpokenWord] = []
-        func flush() { if let f = cur.first, let l = cur.last { lines.append((f.t0, l.t1, cur.map { $0.w }.joined(separator: " "))) }; cur = [] }
+        let told = words.contains { $0.sp != nil }
+        var lines: [(Double, Double, String, String)] = []
+        func flush() {
+            guard let f = cur.first, let l = cur.last else { return }
+            // Brackets round the words said in overlap, as in Jefferson notation.
+            var parts: [String] = []
+            for (i, w) in cur.enumerated() {
+                let open = w.ov && (i == 0 || !cur[i - 1].ov), close = w.ov && (i == cur.count - 1 || !cur[i + 1].ov)
+                parts.append((open ? "[" : "") + w.w + (close ? "]" : ""))
+            }
+            lines.append((f.t0, l.t1, parts.joined(separator: " "), f.sp.map { SpeakerTurns.name($0) } ?? "S")); cur = []
+        }
         for w in words {
             if let l = cur.last {
                 let gap = w.t0 - l.t1, n = cur.reduce(0) { $0 + $1.w.count + 1 }
                 let end = l.w.last.map { ".?!".contains($0) } ?? false
-                if gap >= 0.35 || (end && n > 12) || n > 72 || (l.w.hasSuffix(",") && n > 40) { flush() }
+                if gap >= 0.35 || (end && n > 12) || n > 72 || (l.w.hasSuffix(",") && n > 40) || (w.sp != nil && w.sp != l.sp) { flush() }
             }
             cur.append(w)
         }
@@ -113,14 +137,15 @@ enum NativeWords {
         let short = { (t: Double) in String(fm(t).dropLast()) }
         var out = ["Extract 1  Whole clip, words only  (\(short(0))-\(short(duration)))", ""]
         var n = 0, last = 0.0
-        for (t0, t1, text) in lines {
+        for (t0, t1, text, who) in lines {
             if t0 - last >= 0.5 { n += 1; out.append(String(format: "%@  %02d        (%.1f)", fm(last), n, t0 - last)) }
-            n += 1; out.append(String(format: "%@  %02d  (S)   %@", fm(t0), n, text)); last = t1
+            n += 1; out.append(String(format: "%@  %02d  %@   %@", fm(t0), n, "(" + who + ")", text)); last = max(last, t1)
         }
         out += ["", "", "Quick transcript of \(videoName) (\(short(duration)))",
                 "The words alone, from \(Recogniser.chosen == .whisper ? "Whisper speech recognition on this Mac" : "the speech recognition built into macOS") (\(name(language))). No human has listened and nothing has been checked.",
-                "Speakers, embodied conduct and stills are not in this transcript. Pauses are measured between recognised words and are approximate.",
-                "", "(S)   speaker not yet identified", "",
+                told ? "Speakers are told apart by voice alone (A, B, ...): a letter is a voice, not a person, and can be wrong. Square brackets mark words said while another voice was speaking; the words of the quieter voice are often missing. Embodied conduct and stills are not in this transcript. Pauses are measured between recognised words and are approximate."
+                     : "Speakers, embodied conduct and stills are not in this transcript. Pauses are measured between recognised words and are approximate.",
+                "", told ? "(A)   a voice told apart by sound, not yet named" : "(S)   speaker not yet identified", "",
                 "#video \(videoName) \(Int(size.width))x\(Int(size.height))"]
         return out.joined(separator: "\n") + "\n"
     }
