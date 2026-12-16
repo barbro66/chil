@@ -10,6 +10,15 @@ rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS"
 cp "$BIN" "$APP/Contents/MacOS/TranscriptViewer"
 # the tools that make a transcript (Generate Transcript with Claude)
 mkdir -p "$APP/Contents/Resources"; cp -R Tools "$APP/Contents/Resources/Tools"; rm -f "$APP/Contents/Resources/Tools/prep.py" "$APP/Contents/Resources/Tools/sheets.py" "$APP/Contents/Resources/Tools/notes_last.py"; chmod +x "$APP/Contents/Resources/Tools/generate.sh"
+# the icon: Icon/Chil-1024.png in every size macOS wants
+if [ -f Icon/Chil-1024.png ]; then
+  SET="$(mktemp -d)/Chil.iconset"; mkdir -p "$SET"
+  for n in 16 32 128 256 512; do
+    sips -z $n $n Icon/Chil-1024.png --out "$SET/icon_${n}x${n}.png" >/dev/null
+    sips -z $((n*2)) $((n*2)) Icon/Chil-1024.png --out "$SET/icon_${n}x${n}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$SET" -o "$APP/Contents/Resources/Chil.icns"
+fi
 cat > "$APP/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -17,10 +26,10 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>CFBundleName</key><string>Chil</string>
 <key>CFBundleDisplayName</key><string>Chil</string>
 <key>CFBundleIdentifier</key><string>dk.ku.di.transcriptviewer</string>
-<key>CFBundleExecutable</key><string>TranscriptViewer</string>
+<key>CFBundleIconFile</key><string>Chil</string><key>CFBundleExecutable</key><string>TranscriptViewer</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.2</string>
-<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleShortVersionString</key><string>0.2.1</string>
+<key>CFBundleVersion</key><string>3</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>Chil recognises the words in your video on this Mac to make a transcript.</string><key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDocumentTypes</key><array><dict>
