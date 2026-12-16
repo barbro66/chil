@@ -8,13 +8,27 @@ enum LoopMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+final class Clock: ObservableObject { @Published var time: Double = 0 }
+
 final class AppState: ObservableObject {
     static let shared = AppState()
     let player = AVPlayer()
     @Published var videoURL: URL?
     @Published var sidecarURL: URL?
     @Published var transcript = Transcript()
-    @Published var time: Double = 0
+    /// The play position changes 30 times a second. It lives in an object of its own, so that only the views that show the
+    /// position are drawn again at that rate; the transcript is drawn again only when the current line changes.
+    let playClock = Clock()
+    /// The same position, passed on at most five times a second while the video plays (and at once when it is paused or moved by hand).
+    /// For the views that do not need every frame: the subtitle, the whole-clip bar and the panel of what is going on now.
+    let slowClock = Clock()
+    var time: Double {
+        get { playClock.time }
+        set {
+            playClock.time = newValue
+            if !isPlaying || abs(newValue - slowClock.time) >= 0.2 { slowClock.time = newValue }
+        }
+    }
     @Published var duration: Double = 0
     @Published var isPlaying = false
     @Published var current: Int? = nil
@@ -91,7 +105,7 @@ final class AppState: ObservableObject {
             self?.tick(t.seconds)
         }
         rateObs = player.observe(\.rate, options: [.new]) { [weak self] p, _ in
-            DispatchQueue.main.async { self?.isPlaying = p.rate != 0 }
+            DispatchQueue.main.async { guard let self else { return }; self.isPlaying = p.rate != 0; if !self.isPlaying { self.slowClock.time = self.playClock.time } }
         }
         player.actionAtItemEnd = .pause
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in self?.checkSidecar() }

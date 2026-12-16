@@ -52,6 +52,7 @@ struct PlayerView: NSViewRepresentable {
 
 struct VideoBox: View {
     @EnvironmentObject var s: AppState
+    @ObservedObject private var slowClock = AppState.shared.slowClock      // draws this view again a few times a second as the video plays
     @State private var dragLast: CGSize? = nil
     @State private var pinchBase: CGFloat? = nil
     var body: some View {
@@ -268,7 +269,7 @@ struct Controls: View {
             ForEach(LoopMode.allCases.filter { $0 != .part || s.loop == .part }) { Text($0.rawValue).tag($0) }
         }.labelsHidden().frame(width: 100).help("Play a small part again and again")
     }
-    var time: some View { Text(clock(s.time, decimals: 2)).font(Th.mono(13)).foregroundStyle(Th.fg).fixedSize() }
+    var time: some View { ClockLabel() }
     var body: some View {
         // one row where it fits, two where the side is narrow
         ViewThatFits(in: .horizontal) {
@@ -284,6 +285,7 @@ struct Controls: View {
 /// The whole recording: extracts, talk by speaker, stills, the part that loops, the play start and the playhead. Click or drag to move.
 struct OverviewBar: View {
     @EnvironmentObject var s: AppState
+    @ObservedObject private var slowClock = AppState.shared.slowClock      // draws this view again a few times a second as the video plays
     var body: some View {
         GeometryReader { g in
             Canvas { ctx, size in
@@ -329,6 +331,7 @@ struct OverviewBar: View {
 /// The playhead stays in place and the strip moves under it. Drag to scrub.
 struct Timeline: View {
     @EnvironmentObject var s: AppState
+    @ObservedObject private var playClock = AppState.shared.playClock      // draws this view again as the video plays
     @State private var dragFrom: Double? = nil
     @State private var width: CGFloat = 0
     let px: CGFloat = 70, labW: CGFloat = 74, rulerH: CGFloat = 30, rowH: CGFloat = 24
@@ -443,8 +446,18 @@ struct Timeline: View {
 }
 
 /// What is going on at the playhead, one line for each row of the timeline.
+/// The play position as text. It is a view of its own so that the buttons and menus beside it are not drawn again on every frame.
+struct ClockLabel: View {
+    @ObservedObject private var playClock = AppState.shared.playClock
+    var body: some View {
+        Text(clock(playClock.time, decimals: 2)).font(Th.mono(13)).foregroundStyle(Th.fg).monospacedDigit()
+            .frame(minWidth: 62, alignment: .trailing).fixedSize()
+    }
+}
+
 struct NowPanel: View {
     @EnvironmentObject var s: AppState
+    @ObservedObject private var slowClock = AppState.shared.slowClock      // draws this view again a few times a second as the video plays
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(s.visibleTracks) { tr in
