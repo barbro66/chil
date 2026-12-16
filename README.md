@@ -4,6 +4,8 @@ A Mac app for looking at video with a conversation analysis transcript beside it
 
 The name is from Chil, in Charles Goodwin's papers.
 
+![The Chil window: the video and timelines on the left, the transcript with stills on the right](docs/main-window.jpg)
+
 Status: an early version, used by a few people. Expect faults.
 
 ## What it does
@@ -35,6 +37,8 @@ The transcript of `clip.mov` is `clip.txt` in the same folder. It is plain text 
 ## Your recordings
 
 For a Mondada transcript, still frames from the whole clip and the recognised words are sent to the service you chose. The app asks every time before it sends anything. The sound stays on the Mac unless you turn on sending it (OpenAI only). Check that the consent for a recording allows this before you use real data.
+
+![The question Chil asks before it sends frames to a service](docs/consent-question.jpg)
 
 The web export holds the whole video with its sound. Anyone who gets the folder can watch and download it.
 
