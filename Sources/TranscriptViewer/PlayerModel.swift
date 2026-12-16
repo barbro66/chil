@@ -46,6 +46,8 @@ final class AppState: ObservableObject {
     /// On: the detailed timeline has a row of small pictures from the video, one a second (View > Thumbnail Timeline).
     @Published var showFilm: Bool = (UserDefaults.standard.object(forKey: "showFilm") as? Bool) ?? true { didSet { UserDefaults.standard.set(showFilm, forKey: "showFilm") } }
     /// On: J plays backwards, K pauses and L plays forwards, as in video editors, and Shift+L loops (Settings). Off: L loops.
+    @Published var askExport = false          // the export window is open
+    var coverCache: [String: NSImage] = [:]   // stills with the people covered, by kind of cover and still
     @Published var editing: Int? = nil        // the line of the transcript that is being edited in place
     var editText = ""                         // its text as it stands in the file, changed by the editor
     var editOriginal: [String] = []           // those lines of the file when the edit began

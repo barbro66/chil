@@ -17,7 +17,7 @@ Status: an early version, used by a few people. Expect faults.
 - Moves through the video with J, K and L as in video editors, when this is turned on in Settings.
 - Edits a line in place: double-click it, change the text, and save. The change goes into the transcript file.
 - Trims a section to a new video with its own transcript.
-- Prints the transcript with stills, or saves it as a PDF.
+- Prints the transcript with stills, or saves it as a PDF. An export window lets you choose what goes in and shows the pages first. It can blur heads in the stills, or show people as flat shapes, and replace names in the text. These covers are worked out on the Mac and can miss a person, so check each still before you share the file.
 - Exports a web viewer: a folder with one page, the video and the stills.
 - Makes a talk-only transcript on the Mac, with the speech recognition in macOS.
 - Makes a first-pass Mondada transcript (speakers, embodied conduct, stills) with a language model.

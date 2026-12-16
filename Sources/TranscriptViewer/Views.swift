@@ -188,6 +188,7 @@ struct ContentView: View {
         .background(Th.bg)
         .sheet(isPresented: $s.askGenerate) { GenerateSheet(replacing: false).environmentObject(s) }
         .sheet(isPresented: $s.askRegenerate) { GenerateSheet(replacing: true).environmentObject(s) }
+        .sheet(isPresented: $s.askExport) { ExportSheet().environmentObject(s) }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             guard let p = providers.first else { return false }
             _ = p.loadObject(ofClass: URL.self) { url, _ in

@@ -43,9 +43,9 @@ struct TranscriptViewerApp: App {
                     .keyboardShortcut("g", modifiers: [.command, .shift]).disabled(state.videoURL == nil || state.genRunning)
             }
             CommandGroup(replacing: .printItem) {
-                Button("Print Transcript…") { Task { @MainActor in await state.printTranscript() } }.keyboardShortcut("p").disabled(state.transcript.lines.isEmpty)
+                Button("Print Transcript…") { state.askExport = true }.keyboardShortcut("p").disabled(state.transcript.lines.isEmpty)
                 Button("Export Web Viewer…") { state.exportWeb() }.disabled(state.transcript.lines.isEmpty || state.trimBusy)
-                Button("Save Transcript as PDF…") { state.savePDF() }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(state.transcript.lines.isEmpty)
+                Button("Export Transcript as PDF…") { state.askExport = true }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(state.transcript.lines.isEmpty)
             }
             CommandGroup(after: .toolbar) {
                 Toggle("Transcript", isOn: $state.showTranscript).keyboardShortcut("t", modifiers: [.command, .shift])
@@ -148,7 +148,10 @@ func selfTest(_ state: AppState) {
         // TV_PDF=<file>: saves the transcript of TV_OPEN as a PDF there, and quits
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
             Task { @MainActor in
-                await state.printTranscript(toPDF: URL(fileURLWithPath: pdf))
+                var o = state.viewOptions
+                if let f = env["TV_PDF_FACES"] { o.faces = f == "blur" ? .blur : .shape }
+                if let n = env["TV_PDF_NAMES"] { o.replaceNames = true; o.nameText = n }
+                await state.printTranscript(toPDF: URL(fileURLWithPath: pdf), options: o)
                 try? "pdf \(FileManager.default.fileExists(atPath: pdf))\n".write(toFile: shot + ".txt", atomically: true, encoding: .utf8)
                 NSApplication.shared.terminate(nil)
             }
