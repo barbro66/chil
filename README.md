@@ -53,3 +53,7 @@ The build is signed ad hoc and is not notarised. On another Mac, open it once, t
 ## Claude Code
 
 The app can start Anthropic's Claude Code tool, unmodified, and can run Anthropic's own installer for it. Claude Code is Anthropic's program under Anthropic's terms. This project is not made or endorsed by Anthropic.
+
+## Licence
+
+MIT. See `LICENSE`.
