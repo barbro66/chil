@@ -16,6 +16,12 @@ Status: an early version, used by a few people. Expect faults.
 - Makes a talk-only transcript on the Mac, with the speech recognition in macOS.
 - Makes a first-pass Mondada transcript (speakers, embodied conduct, stills) with a language model.
 
+## Install
+
+Download `Chil.dmg` from the [latest release](https://github.com/barbro66/chil/releases/latest) and drag Chil to Applications.
+
+**macOS blocks the app the first time, because it is not signed with an Apple Developer ID or notarised.** Open Chil once and close the warning. Then open System Settings, Privacy & Security, scroll down, and press **Open Anyway** beside the line about Chil. The release page has the steps in full.
+
 ## The transcript file
 
 The transcript of `clip.mov` is `clip.txt` in the same folder. It is plain text that you can edit in any editor; the app reloads it when it changes. Each line of talk starts with its time. Notes go at the bottom. Lines that start with `#` hold data for stills and timelines. The reader is tolerant: lines it cannot read are ignored.
