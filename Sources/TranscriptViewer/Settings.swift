@@ -75,6 +75,7 @@ extension AppState {
 }
 
 struct SettingsView: View {
+    @ObservedObject private var app = AppState.shared
     @AppStorage("maker") private var makerRaw = Maker.cli.rawValue
     @AppStorage("model.anthropic") private var modelAnthropic = ""
     @AppStorage("model.openai") private var modelOpenAI = ""
@@ -91,6 +92,11 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            Text("Keys").font(.headline)
+            Toggle("Use J, K and L to move through the video", isOn: $app.jklKeys)
+            Text("J plays backwards, K pauses and L plays forwards. Press J or L again to go faster. The loop key is then Shift+L instead of L.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Divider()
             Text("Mondada transcript").font(.headline)
             Text("The words come from speech recognition on this Mac. Speakers, embodied conduct and stills are written by a language model. Choose how the app reaches one.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

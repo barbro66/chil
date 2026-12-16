@@ -213,7 +213,7 @@ struct LeftPane: View {
                     Timeline().frame(height: 30 + Timeline.filmHeight(s) + CGFloat(s.visibleTracks.count) * 24)
                     NowPanel().padding(.top, 8)
                 }
-                Text("The dotted line marks where play last started. Keys: Space plays, arrows move 1 s (with Shift 5 s), comma and full stop move one frame, C turns the subtitles on or off, B goes back to the start point, L loops from there to here, V switches between a standard and a large video; drag the line between video and transcript for any size. I and O mark the start and end of a section; marking the same place twice, or X, clears them. With a section marked, Back goes to its start and the loop button (L) repeats it; Play always plays from where you are. Trim saves the section as its own video and transcript. While the video plays, Left is Back and Right goes to the end of the section. M turns the sound off or on. Drag either timeline to scrub. Click a transcript line or a still to move the video there. Hover over a still to enlarge it; double-click one to zoom the video on that detail. Drag the zoomed video to move around it.")
+                Text("The dotted line marks where play last started. Keys: Space plays, arrows move 1 s (with Shift 5 s), comma and full stop move one frame, C turns the subtitles on or off, B goes back to the start point, \(s.loopKey) loops from there to here, V switches between a standard and a large video; drag the line between video and transcript for any size. I and O mark the start and end of a section; marking the same place twice, or X, clears them. With a section marked, Back goes to its start and the loop button (\(s.loopKey)) repeats it; Play always plays from where you are. Trim saves the section as its own video and transcript. While the video plays, Left is Back and Right goes to the end of the section. M turns the sound off or on.\(s.jklKeys ? " J plays backwards, K pauses and L plays forwards; J or L again goes faster." : "") Drag either timeline to scrub. Click a transcript line or a still to move the video there. Hover over a still to enlarge it; double-click one to zoom the video on that detail. Drag the zoomed video to move around it.")
                     .font(Th.ui(12.5)).foregroundStyle(Th.mut).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             }
             .padding(.horizontal, 16).padding(.vertical, 14)
@@ -252,7 +252,7 @@ struct Controls: View {
                 .frame(width: 38, height: 38).background(Circle().fill(Th.acc)).contentShape(Circle())
         }.buttonStyle(.plain).padding(.horizontal, 2).help("Play or pause (Space)")
         Button { s.loopPart() } label: { Image(systemName: "repeat").font(.system(size: 12, weight: .semibold)) }
-            .buttonStyle(Pill(square: true, on: s.loop == .part)).help("Loop the marked section, or without one from where play started to here (L)")
+            .buttonStyle(Pill(square: true, on: s.loop == .part)).help("Loop the marked section, or without one from where play started to here (\(s.loopKey))")
         Button("+1s") { s.step(1) }.buttonStyle(Pill()).help("Forward 1 second (Right)")
         Button("+5s") { s.step(5) }.buttonStyle(Pill()).help("Forward 5 seconds (Shift+Right)")
     }
