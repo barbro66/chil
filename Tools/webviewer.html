@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Transcript viewer</title>
+<style>
+:root{--bg:#fff;--fg:#1b1b1b;--mut:#666;--rule:#d9d9d9;--acc:#901a1e;--cur:#f6eeee;--tier:#555;--panel:#f6f6f6;
+--s0:#c4661f;--s1:#3b5b8c;--s2:#4f8a50;--s3:#7a4a99;--s4:#8a7a1f;--s5:#2e8a8a}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#e6e6e6;--mut:#9a9a9a;--rule:#3a3a3a;--acc:#e0787c;--cur:#2a1f20;--tier:#a8a8a8;--panel:#1f1f1f;
+--s0:#e0934f;--s1:#86a6d6;--s2:#86c287;--s3:#b894d1;--s4:#d1c16a;--s5:#7fcfcf}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 "Helvetica Neue",Arial,sans-serif}
+h1{font-size:19px;font-weight:600;margin:0 0 8px}
+h2{font-size:15px;font-weight:600;margin:26px 0 8px}
+h2 span{font-weight:400;color:var(--mut);margin-left:8px}
+button,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--rule);border-radius:3px;padding:4px 9px;cursor:pointer}
+button:hover{border-color:var(--mut)}
+button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.wrap{display:grid;grid-template-columns:minmax(360px,40%) 1fr;min-height:100vh}
+.left{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:14px 16px;border-right:1px solid var(--rule);background:var(--panel)}
+.right{padding:14px 20px 60px;min-width:0}
+.vid{position:relative;background:#000;line-height:0}
+video{width:100%;max-height:62vh;background:#000}
+.sub{position:absolute;left:0;right:0;bottom:9%;text-align:center;pointer-events:none;line-height:1.3;padding:0 4%}
+.sub span{background:rgba(0,0,0,.72);color:#fff;padding:2px 8px;border-radius:3px;font-size:16px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.sub i{display:block;margin-top:3px;font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.now{font-size:13px;color:var(--mut);margin-top:6px}
+.keys{font-size:12px;color:var(--mut);margin-top:10px}
+.line{display:flex;gap:14px;align-items:flex-start;padding:3px 8px;border-left:3px solid transparent;cursor:pointer;border-radius:0 3px 3px 0}
+.line:hover{background:var(--panel)}
+.line.cur{background:var(--cur);border-left-color:var(--acc)}
+.txt{flex:1;min-width:0;overflow-x:auto}
+pre{margin:0;font:13px/1.5 Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre}
+.t{color:var(--mut)}.talk{font-weight:700}.row{color:var(--tier)}.tr{font-style:italic;font-weight:400}
+.plain{font:15px/1.5 "Helvetica Neue",Arial,sans-serif;white-space:normal}
+.figs{display:flex;gap:6px;flex-wrap:wrap;flex:none;max-width:45%}
+figure{margin:0;width:150px}
+.big figure{width:300px}
+figure img{width:100%;display:block;border:1px solid var(--rule)}
+figcaption{font-size:11.5px;color:var(--mut);line-height:1.3;margin-top:2px}
+.notes{margin-top:36px;padding-top:12px;border-top:1px solid var(--rule);font-size:13px;color:var(--mut);white-space:pre-wrap}
+.hide-m .row,.hide-s .figs,.hide-t .tr{display:none}
+@media (max-width:820px){
+.wrap{display:block}
+.left{position:sticky;top:0;height:auto;z-index:2;border-right:0;border-bottom:1px solid var(--rule);padding:8px 10px}
+video{max-height:38vh}.keys,.now,h1{display:none}.ctl{margin:6px 0 0}
+.right{padding:10px 8px 60px}.line{flex-direction:column;gap:4px}.figs{max-width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="left">
+<h1 id="title"></h1>
+<div class="vid"><video id="v" controls playsinline preload="metadata"></video><div class="sub" id="sub" hidden></div></div>
+<div class="ctl">
+<button id="back" title="Back to the start of this line">Back</button>
+<button id="loop" aria-pressed="false" title="Repeat the current line">Loop line</button>
+<select id="rate" title="Speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+<button id="bm" aria-pressed="true">Mondada</button>
+<button id="bs" aria-pressed="true">Stills</button>
+<button id="bl" aria-pressed="false">Large stills</button>
+<button id="bt" aria-pressed="true">Translation</button>
+<button id="bc" aria-pressed="false">Subtitles</button>
+</div>
+<div class="now" id="now"></div>
+<div class="keys">Click a line to play from it. Space: play or pause. Left and right arrows: 1 second. Up and down arrows: line before and after. L: loop the line.</div>
+</div>
+<div class="right" id="right"></div>
+</div>
+<script>
+const D = /*DATA*/;
+const $ = id => document.getElementById(id), v = $('v'), right = $('right');
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const clock = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
+document.title = D.title; $('title').textContent = D.title; v.src = D.video;
+const spk = {}; D.speakers.forEach((s, i) => spk[s] = 'var(--s' + (i % 6) + ')');
+const pad = (s, n) => s.length >= n ? s : s + ' '.repeat(n - s.length);
+let rows = [];
+function build() {
+  right.innerHTML = ''; rows = [];
+  const mond = $('bm').getAttribute('aria-pressed') === 'true';
+  D.lines.forEach((l, i) => {
+    if (l.head) { const h = document.createElement('h2'); h.innerHTML = esc(l.head) + (l.span ? '<span>' + esc(l.span) + '</span>' : ''); right.appendChild(h); }
+    const d = document.createElement('div'); d.className = 'line'; d.dataset.i = i;
+    const id = l.spk.replace(/[() ]/g, ''), col = spk[id] ? ' style="color:' + spk[id] + '"' : '';
+    const head = '<span class="t">' + pad(clock(l.t0), 7) + ' ' + pad(l.num, 3) + '</span> <span' + col + '>' + esc(pad(l.spk, 6)) + '</span>';
+    const indent = ' '.repeat(18);
+    let h = '<pre>' + head + '<span class="talk">' + esc(mond ? l.talk : l.plain) + '</span>';
+    if (l.tr) h += '\n<span class="tr">' + indent + esc(l.tr) + '</span>';
+    if (mond) for (const r of l.rows) h += '\n<span class="row">' + esc(pad('', 12) + pad(r[0], 6) + r[1]) + '</span>';
+    h += '</pre>';
+    let f = '';
+    for (const n of l.figs) { const s = D.stills[n]; if (s) f += '<figure data-t="' + s.t + '"><img loading="lazy" src="' + s.file + '" alt="Still ' + n + '"><figcaption>fig.' + n + ' ' + esc(s.cap) + '</figcaption></figure>'; }
+    d.innerHTML = '<div class="txt">' + h + '</div>' + (f ? '<div class="figs">' + f + '</div>' : '');
+    right.appendChild(d); rows.push(d);
+  });
+  if (D.notes) { const n = document.createElement('div'); n.className = 'notes'; n.textContent = D.notes; right.appendChild(n); }
+  cur = -1; tick();
+}
+let cur = -1, loop = false;
+function indexAt(t) { let k = -1; for (let i = 0; i < D.lines.length; i++) { if (D.lines[i].t0 <= t + 0.001) k = i; else break; } return k; }
+function tick() {
+  const t = v.currentTime || 0;
+  if (loop && cur >= 0 && t >= D.lines[cur].t1 && !v.paused) { v.currentTime = D.lines[cur].t0; return; }
+  const k = indexAt(t);
+  if (k !== cur) {
+    if (rows[cur]) rows[cur].classList.remove('cur');
+    cur = k;
+    if (rows[cur]) {
+      rows[cur].classList.add('cur');
+      const r = rows[cur].getBoundingClientRect(), top = window.innerWidth <= 820 ? document.querySelector('.left').offsetHeight : 0;
+      if (r.top < top + 4 || r.bottom > window.innerHeight - 4) window.scrollTo({top: window.scrollY + r.top - top - 60, behavior: 'smooth'});
+    }
+    const l = D.lines[cur];
+    $('now').textContent = l ? 'Line ' + l.num + ' at ' + clock(l.t0) : '';
+    const sub = $('sub');
+    if (l && l.plain.trim() && $('bc').getAttribute('aria-pressed') === 'true') { sub.hidden = false; sub.innerHTML = '<span>' + esc(l.plain.trim()) + (l.tr ? '<i>' + esc(l.tr) + '</i>' : '') + '</span>'; } else sub.hidden = true;
+  }
+}
+v.addEventListener('timeupdate', tick); v.addEventListener('seeked', tick); setInterval(() => { if (!v.paused) tick(); }, 100);
+function go(i, play) { if (i < 0 || i >= D.lines.length) return; v.currentTime = D.lines[i].t0; if (play) v.play(); cur = -2; tick(); }
+right.addEventListener('click', e => {
+  const fig = e.target.closest('figure'); if (fig) { v.pause(); v.currentTime = +fig.dataset.t; return; }
+  const d = e.target.closest('.line'); if (d && !String(getSelection())) go(+d.dataset.i, true);
+});
+const toggle = (id, fn) => $(id).addEventListener('click', () => { const b = $(id), on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); fn(on); });
+toggle('bm', () => build());
+toggle('bs', on => right.classList.toggle('hide-s', !on));
+toggle('bl', on => right.classList.toggle('big', on));
+toggle('bt', on => right.classList.toggle('hide-t', !on));
+toggle('bc', () => { cur = -2; tick(); });
+toggle('loop', on => loop = on);
+$('back').addEventListener('click', () => go(Math.max(0, cur), true));
+$('rate').addEventListener('change', e => v.playbackRate = +e.target.value);
+if (!D.lines.some(l => l.rows.length)) $('bm').hidden = true;
+if (!Object.keys(D.stills).length) { $('bs').hidden = true; $('bl').hidden = true; }
+if (!D.lines.some(l => l.tr)) $('bt').hidden = true;
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k === ' ') { v.paused ? v.play() : v.pause(); }
+  else if (k === 'ArrowLeft') v.currentTime = Math.max(0, v.currentTime - 1);
+  else if (k === 'ArrowRight') v.currentTime = v.currentTime + 1;
+  else if (k === 'ArrowUp') go(Math.max(0, cur - 1), !v.paused);
+  else if (k === 'ArrowDown') go(cur + 1, !v.paused);
+  else if (k === 'l' || k === 'L') $('loop').click();
+  else return;
+  e.preventDefault();
+});
+build();
+</script>
+</body>
+</html>

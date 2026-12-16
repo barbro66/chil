@@ -1,0 +1,18 @@
+# build output
+.build/
+Chil.app/
+Chil.dmg
+*.log
+.DS_Store
+
+# recordings and their transcripts never go in the repository
+TestClip/
+*.mp4
+*.mov
+*.m4a
+*.wav
+
+# replaced by the app's own tools
+Tools/prep.py
+Tools/sheets.py
+Tools/notes_last.py

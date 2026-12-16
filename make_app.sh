@@ -1,0 +1,32 @@
+#!/bin/bash
+# Builds Chil.app in this folder (the transcript viewer; named after Chil in Charles Goodwin's papers). Needs Xcode (or its command line tools).
+set -e
+cd "$(dirname "$0")"
+# UNIVERSAL=1 builds for Apple silicon and Intel Macs together (used for the disk image)
+if [ "${UNIVERSAL:-}" = 1 ]; then swift build -c release --arch arm64 --arch x86_64 2>&1; BIN=.build/apple/Products/Release/TranscriptViewer
+else swift build -c release 2>&1; BIN=.build/release/TranscriptViewer; fi
+APP="Chil.app"
+rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS"
+cp "$BIN" "$APP/Contents/MacOS/TranscriptViewer"
+# the tools that make a transcript (Generate Transcript with Claude)
+mkdir -p "$APP/Contents/Resources"; cp -R Tools "$APP/Contents/Resources/Tools"; rm -f "$APP/Contents/Resources/Tools/prep.py" "$APP/Contents/Resources/Tools/sheets.py" "$APP/Contents/Resources/Tools/notes_last.py"; chmod +x "$APP/Contents/Resources/Tools/generate.sh"
+cat > "$APP/Contents/Info.plist" <<'P'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Chil</string>
+<key>CFBundleDisplayName</key><string>Chil</string>
+<key>CFBundleIdentifier</key><string>dk.ku.di.transcriptviewer</string>
+<key>CFBundleExecutable</key><string>TranscriptViewer</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.2</string>
+<key>CFBundleVersion</key><string>2</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Chil recognises the words in your video on this Mac to make a transcript.</string><key>NSHighResolutionCapable</key><true/>
+<key>CFBundleDocumentTypes</key><array><dict>
+<key>CFBundleTypeName</key><string>Video</string><key>CFBundleTypeRole</key><string>Viewer</string>
+<key>LSItemContentTypes</key><array><string>public.movie</string></array></dict></array>
+</dict></plist>
+P
+codesign --force -s - "$APP" 2>&1
+echo "BUILT $APP"

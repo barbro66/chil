@@ -1,0 +1,350 @@
+import Foundation
+import AVFoundation
+import AppKit
+import Combine
+
+enum LoopMode: String, CaseIterable, Identifiable {
+    case off = "no loop", line = "loop line", s1 = "loop 1 s", s2 = "loop 2 s", s5 = "loop 5 s", part = "loop part"
+    var id: String { rawValue }
+}
+
+final class AppState: ObservableObject {
+    static let shared = AppState()
+    let player = AVPlayer()
+    @Published var videoURL: URL?
+    @Published var sidecarURL: URL?
+    @Published var transcript = Transcript()
+    @Published var time: Double = 0
+    @Published var duration: Double = 0
+    @Published var isPlaying = false
+    @Published var current: Int? = nil
+    @Published var rate: Float = 1
+    @Published var loop: LoopMode = .off
+    @Published var follow = true
+    @Published var subtitles = true
+    @Published var message: String? = nil
+    @Published var videoSize: CGSize = CGSize(width: 16, height: 9)
+    @Published var loopWindow: ClosedRange<Double>? = nil   // the part that repeats
+    @Published var playStart: Double = 0                    // where play last began: the last jump, or where Play was pressed
+    @Published var muted = false
+    /// On: the stills beside the lines are about twice as wide (View > Large Stills).
+    @Published var largeStills: Bool = UserDefaults.standard.bool(forKey: "largeStills") { didSet { UserDefaults.standard.set(largeStills, forKey: "largeStills") } }
+    /// On: the detailed timeline has a row of small pictures from the video, one a second (View > Thumbnail Timeline).
+    @Published var showFilm: Bool = (UserDefaults.standard.object(forKey: "showFilm") as? Bool) ?? true { didSet { UserDefaults.standard.set(showFilm, forKey: "showFilm") } }
+    @Published var filmVersion = 0            // goes up when a new picture for the thumbnail timeline is ready
+    let film = FilmCache()
+    /// Off: the transcript side is hidden and the video side has the whole window (View > Transcript).
+    @Published var showTranscript: Bool = (UserDefaults.standard.object(forKey: "showTranscript") as? Bool) ?? true { didSet { UserDefaults.standard.set(showTranscript, forKey: "showTranscript") } }
+    /// Off: translation lines are hidden (View > Translation).
+    @Published var showTranslation: Bool = (UserDefaults.standard.object(forKey: "showTranslation") as? Bool) ?? true { didSet { UserDefaults.standard.set(showTranslation, forKey: "showTranslation") } }
+    /// Off: no still pictures beside the transcript lines (View > Stills).
+    @Published var showStills: Bool = (UserDefaults.standard.object(forKey: "showStills") as? Bool) ?? true { didSet { UserDefaults.standard.set(showStills, forKey: "showStills") } }
+    /// Off: the transcript shows the talk alone, without the conduct tiers and their symbols (View > Mondada Transcript).
+    @Published var showMondada: Bool = (UserDefaults.standard.object(forKey: "showMondada") as? Bool) ?? true { didSet { UserDefaults.standard.set(showMondada, forKey: "showMondada") } }
+    var visibleTracks: [Track] { showMondada ? transcript.tracks : transcript.tracks.filter { $0.kind == "t" } }
+    /// The share of the window's width that the video side takes. The divider between the sides is dragged to change it.
+    @Published var split: Double = (UserDefaults.standard.object(forKey: "split") as? Double) ?? 0.4 { didSet { UserDefaults.standard.set(split, forKey: "split") } }
+    /// The large video style: the video side wide (V switches between this and the standard 40%).
+    var largeVideo: Bool { get { split > 0.55 } set { split = newValue ? 0.8 : 0.4 } }
+    @Published var zoom: CGFloat = 1                        // video zoom, and the point of the picture held at the centre (0...1, y down)
+    @Published var cx: CGFloat = 0.5
+    @Published var cy: CGFloat = 0.5
+    @Published var copied = false
+    @Published var recents: [String] = (UserDefaults.standard.stringArray(forKey: "recentVideos") ?? []) { didSet { UserDefaults.standard.set(recents, forKey: "recentVideos") } }   // videos opened lately, newest first
+    // a marked section and its saving (see Trim.swift)
+    @Published var inPoint: Double? = nil
+    @Published var outPoint: Double? = nil
+    var leftSelection = false                 // play was sent past the end of the marked section, so it does not repeat
+    @Published var trimBusy = false
+    @Published var trimMessage: String? = nil
+    // making a transcript (see Generate.swift)
+    @Published var genRunning = false
+    @Published var genStep = ""
+    @Published var genStepNo = 0
+    @Published var genLog: [String] = []
+    @Published var genError: String? = nil
+    @Published var genStarted: Date? = nil
+    @Published var genEstimate = 10
+    @Published var genVideoName = ""
+    @Published var askGenerate = false        // a video without a transcript was opened: offer to make one
+    @Published var askRegenerate = false      // the user asked for a new transcript where one exists
+    var sidecarStamp: Date? = nil
+    var watch: Timer?
+    var genProcess: Process?
+    var genTask: Task<Void, Never>?
+    var genBuffer = ""
+    var genCancelled = false
+    @Published var genSteps = 4
+    @Published var genNeedsPython = false     // the layout step found no Python 3: offer Apple's developer tools
+    @Published var genMondada: Bool = (UserDefaults.standard.object(forKey: "genMondada") as? Bool) ?? true { didSet { UserDefaults.standard.set(genMondada, forKey: "genMondada") } }   // off: the talk only
+    @Published var genDraftShown = false      // the words alone are on screen; the rest is still being made
+    private var keyMonitor: Any?
+    private var observer: Any?
+    private var rateObs: NSKeyValueObservation?
+    let thumbs = ThumbCache()
+
+    init() {
+        observer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] t in
+            self?.tick(t.seconds)
+        }
+        rateObs = player.observe(\.rate, options: [.new]) { [weak self] p, _ in
+            DispatchQueue.main.async { self?.isPlaying = p.rate != 0 }
+        }
+        player.actionAtItemEnd = .pause
+        let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in self?.checkSidecar() }
+        RunLoop.main.add(timer, forMode: .common)       // also while a menu is open or the window is being resized
+        watch = timer
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] ev in
+            guard let self, self.videoURL != nil else { return ev }
+            if ev.modifierFlags.contains(.command) || ev.modifierFlags.contains(.control) || ev.modifierFlags.contains(.option) { return ev }
+            if NSApp.keyWindow?.firstResponder is NSTextView { return ev }
+            let shift = ev.modifierFlags.contains(.shift)
+            switch ev.keyCode {
+            case 49: self.toggle(); return nil
+            // While the video plays, Left is the Back button and Right goes to the end of the marked section. Paused, they step.
+            case 123: if self.isPlaying && !shift { self.back() } else { self.step(shift ? -5 : -1) }; return nil
+            case 124: if self.isPlaying && !shift, let sel = self.selection, self.time < sel.upperBound - 0.05 { self.skipToOut() } else { self.step(shift ? 5 : 1) }; return nil
+            default: break
+            }
+            switch ev.charactersIgnoringModifiers?.lowercased() {
+            case ",": self.frame(-1); return nil
+            case ".": self.frame(1); return nil
+            case "c": self.subtitles.toggle(); return nil
+            case "b": self.back(); return nil
+            case "l": self.loopPart(); return nil
+            case "m": self.setMuted(!self.muted); return nil
+            case "v": self.largeVideo.toggle(); return nil
+            case "i": self.markIn(); return nil
+            case "o": self.markOut(); return nil
+            case "x": self.clearMarks(); return nil
+            default: return ev
+            }
+        }
+    }
+
+    func mark(_ t: Double) { playStart = min(max(0, t), max(0, duration)) }
+    /// Goes to the end of the marked section and plays on from there. A loop that is on stops.
+    func skipToOut() {
+        guard let sel = selection else { return }
+        if loop == .part { loop = .off; loopWindow = nil }
+        seek(sel.upperBound, mark: false)
+    }
+    /// Back: to the start of the marked section when there is one, otherwise to where play last started.
+    func back() {
+        if let sel = selection { seek(sel.lowerBound, keepLoop: true, mark: false); return }
+        seek(playStart, keepLoop: loop == .part, mark: false)
+    }
+    func setMuted(_ m: Bool) { muted = m; player.isMuted = m }
+    /// Repeats the stretch from where play last started to the present position. A second call stops it.
+    func loopPart() {
+        if loop == .part { loop = .off; loopWindow = nil; return }
+        // a marked section is what repeats; without one, the stretch from where play last started to here
+        let w: ClosedRange<Double>
+        if let sel = selection { w = sel } else {
+            let b = time
+            guard b - playStart >= 0.2 else { return }
+            w = playStart...b
+        }
+        loop = .part
+        loopWindow = w
+        seek(w.lowerBound, keepLoop: true, mark: false)
+        if !isPlaying { player.playImmediately(atRate: rate) }
+    }
+
+    // zoom: the picture is enlarged about the point (cx, cy), which is kept inside the picture
+    func setZoom(_ z: CGFloat) {
+        zoom = min(8, max(1, z))
+        let h = 0.5 / zoom
+        cx = min(1 - h, max(h, cx)); cy = min(1 - h, max(h, cy))
+    }
+    func zoomTo(x: CGFloat, y: CGFloat, scale: CGFloat) { cx = x; cy = y; setZoom(scale) }
+    func zoomReset() { cx = 0.5; cy = 0.5; zoom = 1 }
+    func pan(dx: CGFloat, dy: CGFloat) { cx -= dx; cy -= dy; setZoom(zoom) }
+    func zoomOn(_ st: Still) {
+        seek(st.t)
+        let src = transcript.sourceSize ?? videoSize
+        guard let b = st.box, src.width > 0, src.height > 0, b.width > 0, b.height > 0 else { return }
+        zoomTo(x: b.midX / src.width, y: b.midY / src.height, scale: min(6, 0.8 * min(src.width / b.width, src.height / b.height)))
+    }
+    func copyTranscript() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(transcript.plain, forType: .string)
+        copied = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in self?.copied = false }
+    }
+
+    private func tick(_ t: Double) {
+        guard t.isFinite else { return }
+        time = t
+        if let w = loopWindow, isPlaying, t >= w.upperBound || t < w.lowerBound - 0.3 { seek(w.lowerBound, keepLoop: true, mark: false) }
+        let i = transcript.index(at: t)
+        if i != current { current = i }
+    }
+
+    func open(_ url: URL) {
+        Task { @MainActor in
+            let asset = AVURLAsset(url: url)
+            var dur = 0.0
+            var size = CGSize(width: 16, height: 9)
+            do {
+                dur = try await asset.load(.duration).seconds
+                if let tr = try await asset.loadTracks(withMediaType: .video).first {
+                    let n = try await tr.load(.naturalSize)
+                    let tf = try await tr.load(.preferredTransform)
+                    let r = CGRect(origin: .zero, size: n).applying(tf)
+                    size = CGSize(width: abs(r.width), height: abs(r.height))
+                }
+            } catch {
+                self.message = "This file could not be opened as a video: \(error.localizedDescription)"
+                return
+            }
+            self.videoURL = url
+            self.duration = dur
+            self.videoSize = size
+            self.player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
+            self.thumbs.setAsset(asset)
+            self.film.setAsset(asset) { [weak self] in self?.filmVersion += 1 }
+            self.time = 0
+            self.loopWindow = nil
+            self.playStart = 0
+            if self.loop == .part { self.loop = .off }
+            self.zoomReset()
+            self.player.isMuted = self.muted
+            self.clearMarks()
+            // the transcript sits beside the video: clip.mov -> clip.txt
+            let side = url.deletingPathExtension().appendingPathExtension("txt")
+            self.loadSidecar(side)
+            if !FileManager.default.fileExists(atPath: side.path), !self.genRunning, ProcessInfo.processInfo.environment["TV_SNAPSHOT"] == nil { self.askGenerate = true }
+            NSDocumentController.shared.noteNewRecentDocumentURL(url)
+            self.recents = ([url.path] + self.recents.filter { $0 != url.path }).prefix(12).map { $0 }
+        }
+    }
+
+    /// When the transcript file was last changed on disk, as last seen.
+    func stamp(_ url: URL) -> Date? { (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date }
+    /// Reads the transcript again when its file has been edited and saved in another app, or has appeared or gone.
+    func checkSidecar() {
+        guard let side = sidecarURL, videoURL != nil else { return }
+        let now = stamp(side)
+        if now != sidecarStamp { loadSidecar(side) }
+    }
+    func openPlainText() {
+        guard let side = sidecarURL, FileManager.default.fileExists(atPath: side.path) else { return }
+        NSWorkspace.shared.open(side)
+    }
+
+    func loadSidecar(_ side: URL) {
+        sidecarURL = side
+        sidecarStamp = stamp(side)
+        if let text = Transcript.read(side) {
+            transcript = Transcript.parse(text, duration: duration)
+            message = transcript.lines.isEmpty ? "\(side.lastPathComponent) has no lines that start with a time, such as 0:08.0. Its text is shown as notes." : nil
+        } else {
+            transcript = Transcript()
+            message = "No transcript file found. Expected \(side.lastPathComponent) beside the video."
+        }
+        current = transcript.index(at: time)
+    }
+
+    func reloadTranscript() { if let s = sidecarURL { loadSidecar(s) } }
+
+    func seek(_ t: Double, keepLoop: Bool = false, mark: Bool = true) {
+        let tt = min(max(0, t), max(0, duration))
+        if mark { self.mark(tt) }
+        player.seek(to: CMTime(seconds: tt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        time = tt
+        current = transcript.index(at: tt)
+        if !keepLoop { setLoopWindow(at: tt) }
+    }
+
+    func setLoopWindow(at t: Double) {
+        switch loop {
+        case .off: loopWindow = nil
+        case .part:
+            if let w = loopWindow, t >= w.lowerBound - 0.05, t <= w.upperBound + 0.05 { return }
+            loop = .off; loopWindow = nil
+        case .line:
+            if let i = transcript.index(at: t) { let l = transcript.lines[i]; loopWindow = l.t0...max(l.t1, l.t0 + 0.3) } else { loopWindow = nil }
+        case .s1: loopWindow = t...(t + 1)
+        case .s2: loopWindow = t...(t + 2)
+        case .s5: loopWindow = t...(t + 5)
+        }
+    }
+
+    func toggle() {
+        if isPlaying { player.pause() } else {
+            if duration > 0, time >= duration - 0.05 { seek(0) }
+            if loopWindow == nil || loop != .part { mark(time) }
+            player.playImmediately(atRate: rate)
+        }
+    }
+    func step(_ d: Double) { seek(time + d) }
+    func frame(_ n: Int) { player.pause(); player.currentItem?.step(byCount: n) }
+    func setRate(_ r: Float) { rate = r; if isPlaying { player.rate = r } }
+    func seekLine(_ i: Int) { guard transcript.lines.indices.contains(i) else { return }; seek(transcript.lines[i].t0 + 0.001) }
+    var windowTitle: String { videoURL?.lastPathComponent ?? "Chil" }
+}
+
+/// Stills are cut from the original video at the still's time, cropped to its box.
+final class ThumbCache {
+    private var gen: AVAssetImageGenerator?
+    private var cache: [Int: NSImage] = [:]
+    private let lock = NSLock()
+    func setAsset(_ a: AVAsset) {
+        let g = AVAssetImageGenerator(asset: a)
+        g.appliesPreferredTrackTransform = true
+        g.requestedTimeToleranceBefore = .zero
+        g.requestedTimeToleranceAfter = .zero
+        lock.lock(); gen = g; cache = [:]; lock.unlock()
+    }
+    func image(for s: Still, sourceSize: CGSize?) async -> NSImage? {
+        let (c, g) = lock.withLock { (cache[s.id], gen) }
+        if let c { return c }
+        guard let g else { return nil }
+        guard let r = try? await g.image(at: CMTime(seconds: s.t, preferredTimescale: 600)) else { return nil }
+        var cg = r.image
+        if var b = s.box {
+            if let ss = sourceSize, ss.width > 0, ss.height > 0 {      // boxes are in the declared frame size; this file may be a larger or smaller copy
+                let fx = CGFloat(cg.width) / ss.width, fy = CGFloat(cg.height) / ss.height
+                b = CGRect(x: b.minX * fx, y: b.minY * fy, width: b.width * fx, height: b.height * fy)
+            }
+            if let cut = cg.cropping(to: b.integral) { cg = cut }
+        }
+        let img = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+        lock.withLock { cache[s.id] = img }
+        return img
+    }
+}
+
+/// Small pictures of the video, one for each second, made when the timeline needs them.
+final class FilmCache {
+    private var gen: AVAssetImageGenerator?
+    private(set) var images: [Int: CGImage] = [:]
+    private var pending: Set<Int> = []
+    private var ready: (() -> Void)?
+    private var serial = 0
+    func setAsset(_ a: AVAsset, ready: @escaping () -> Void) {
+        let g = AVAssetImageGenerator(asset: a)
+        g.appliesPreferredTrackTransform = true
+        g.maximumSize = CGSize(width: 220, height: 220)
+        g.requestedTimeToleranceBefore = CMTime(seconds: 0.5, preferredTimescale: 600)       // a near frame is enough, and much quicker to get
+        g.requestedTimeToleranceAfter = CMTime(seconds: 0.5, preferredTimescale: 600)
+        gen = g; images = [:]; pending = []; self.ready = ready; serial += 1
+    }
+    /// Asks for the pictures of these seconds. Call on the main thread.
+    func want(_ seconds: ClosedRange<Int>) {
+        guard let g = gen else { return }
+        let mine = serial
+        for s in seconds where s >= 0 && images[s] == nil && !pending.contains(s) {
+            pending.insert(s)
+            Task {
+                let img = try? await g.image(at: CMTime(seconds: Double(s) + 0.5, preferredTimescale: 600)).image
+                await MainActor.run {
+                    guard mine == self.serial else { return }
+                    self.pending.remove(s)
+                    if let img { self.images[s] = img; self.ready?() }
+                }
+            }
+        }
+    }
+}
