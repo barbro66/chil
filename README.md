@@ -4,6 +4,8 @@
 
 A Mac app for looking at video with a conversation analysis transcript beside it. It reads Jefferson talk and Mondada embodied conduct from a plain text file, and it can make a first-pass transcript of a clip.
 
+The app is designed for use in a data session with quick access to relevant features. The Mondada notation and the transcript can be hidden, and the video zoomed in on specific features. It also scrubs.
+
 ![The Chil window: the video and timelines on the left, the transcript with stills on the right](docs/main-window.jpg)
 
 Status: an early version, used by a few people. Expect faults.
