@@ -52,7 +52,7 @@ final class AppState: ObservableObject {
     var editText = ""                         // its text as it stands in the file, changed by the editor
     var editOriginal: [String] = []           // those lines of the file when the edit began
     var editStart = 0
-    @Published var jklKeys: Bool = UserDefaults.standard.bool(forKey: "jklKeys") { didSet { UserDefaults.standard.set(jklKeys, forKey: "jklKeys") } }
+    @Published var jklKeys: Bool = UserDefaults.standard.object(forKey: "jklKeys") as? Bool ?? true { didSet { UserDefaults.standard.set(jklKeys, forKey: "jklKeys") } }
     var loopKey: String { jklKeys ? "Shift+L" : "L" }
     @Published var filmVersion = 0            // goes up when a new picture for the thumbnail timeline is ready
     let film = FilmCache()

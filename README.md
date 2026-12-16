@@ -14,7 +14,7 @@ Status: an early version, used by a few people. Expect faults.
 
 - Plays a video with the transcript beside it. The current line is marked, and a click on a line plays from it.
 - Shows stills in the margin, timelines of talk and conduct, subtitles, zoom, loops, and in and out marks.
-- Moves through the video with J, K and L as in video editors, when this is turned on in Settings.
+- Moves through the video with J, K and L as in video editors. This can be turned off in Settings, which gives L back to looping.
 - Edits a line in place: double-click it, change the text, and save. The change goes into the transcript file.
 - Trims a section to a new video with its own transcript.
 - Prints the transcript with stills, or saves it as a PDF. An export window lets you choose what goes in and shows the pages first. It can blur heads in the stills, or show people as flat shapes, and replace names in the text. These covers are worked out on the Mac and can miss a person, so check each still before you share the file.
