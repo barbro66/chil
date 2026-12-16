@@ -215,6 +215,7 @@ final class AppState: ObservableObject {
             let side = url.deletingPathExtension().appendingPathExtension("txt")
             self.loadSidecar(side)
             if !FileManager.default.fileExists(atPath: side.path), !self.genRunning, ProcessInfo.processInfo.environment["TV_SNAPSHOT"] == nil { self.askGenerate = true }
+            else if FileManager.default.fileExists(atPath: side.path), ProcessInfo.processInfo.environment["TV_SNAPSHOT"] == nil { self.timeSidecarIfNeeded(video: url, side: side) }
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
             self.recents = ([url.path] + self.recents.filter { $0 != url.path }).prefix(12).map { $0 }
         }

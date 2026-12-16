@@ -35,6 +35,7 @@ struct TranscriptViewerApp: App {
                     if !state.recents.isEmpty { Divider() }
                     Button("Clear Menu") { state.recents = [] }.disabled(state.recents.isEmpty)
                 }
+                Button("Import Transcript…") { state.importTranscript() }.keyboardShortcut("i", modifiers: [.command, .shift]).disabled(state.videoURL == nil || state.genRunning)
                 Button("Open Plain Text") { state.openPlainText() }.keyboardShortcut("e").disabled(state.sidecarURL == nil)
                 Button("Reload Transcript") { state.reloadTranscript() }.keyboardShortcut("r")
                 Divider()
@@ -96,6 +97,20 @@ func selfTest(_ state: AppState) {
         for l in t.lines { r += "\(clock(l.t0)) [\(l.num)] [\(l.spk)] \(l.talk) | tr [\(l.translation)] rows \(l.rows.map { $0.who + ":" + $0.text }) figs \(l.figs) | plain: \(l.plainTalk)\n" }
         try? r.write(toFile: shot + ".txt", atomically: true, encoding: .utf8)
         NSApplication.shared.terminate(nil)
+        return
+    }
+    if let f = env["TV_IMPORT"], let v = env["TV_IMPORT_VIDEO"] {
+        // TV_IMPORT=<txt without times> TV_IMPORT_VIDEO=<video>: writes the timed transcript to <shot>.txt, and quits
+        Task {
+            var r: String
+            do {
+                let u = URL(fileURLWithPath: v)
+                let dur = (try? await AVURLAsset(url: u).load(.duration).seconds) ?? 0
+                r = try await TranscriptImport.timed(text: Transcript.read(URL(fileURLWithPath: f)) ?? "", video: u, source: "test", duration: dur, size: CGSize(width: 960, height: 540), language: env["TV_WORDS_LANG"] ?? "en-GB") { print($0) }
+            } catch { r = "FAILED \(error.localizedDescription)\n" }
+            try? r.write(toFile: shot + ".txt", atomically: true, encoding: .utf8)
+            await MainActor.run { NSApplication.shared.terminate(nil) }
+        }
         return
     }
     if let v = env["TV_WORDS"] {

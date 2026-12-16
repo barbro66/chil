@@ -30,6 +30,8 @@ Download `Chil.dmg` from the [latest release](https://github.com/barbro66/chil/r
 
 The transcript of `clip.mov` is `clip.txt` in the same folder. It is plain text that you can edit in any editor; the app reloads it when it changes. Each line of talk starts with its time. Notes go at the bottom. Lines that start with `#` hold data for stills and timelines. The reader is tolerant: lines it cannot read are ignored.
 
+A transcript without times can be used too. Choose File, Import Transcript, or put it beside the video under the same name. The app then gives each line of talk a time by matching its words to the speech recognition in macOS, and keeps your file as `clip.previous.txt`. These times are approximate: check them against the recording.
+
 ## Requirements
 
 - macOS 14 or later. The talk-only transcript works best on macOS 26.
