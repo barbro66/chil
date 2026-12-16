@@ -4,8 +4,6 @@
 
 A Mac app for looking at video with a conversation analysis transcript beside it. It reads Jefferson talk and Mondada embodied conduct from a plain text file, and it can make a first-pass transcript of a clip.
 
-The name is from Chil, in Charles Goodwin's papers.
-
 ![The Chil window: the video and timelines on the left, the transcript with stills on the right](docs/main-window.jpg)
 
 Status: an early version, used by a few people. Expect faults.

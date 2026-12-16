@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Chil.app in this folder (the transcript viewer; named after Chil in Charles Goodwin's papers). Needs Xcode (or its command line tools).
+# Builds Chil.app in this folder (the transcript viewer). Needs Xcode (or its command line tools).
 set -e
 cd "$(dirname "$0")"
 # UNIVERSAL=1 builds for Apple silicon and Intel Macs together (used for the disk image)
