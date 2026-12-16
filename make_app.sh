@@ -28,8 +28,8 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>CFBundleIdentifier</key><string>dk.ku.di.transcriptviewer</string>
 <key>CFBundleIconFile</key><string>Chil</string><key>CFBundleExecutable</key><string>TranscriptViewer</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.2.1</string>
-<key>CFBundleVersion</key><string>3</string>
+<key>CFBundleShortVersionString</key><string>0.2.2</string>
+<key>CFBundleVersion</key><string>4</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>Chil recognises the words in your video on this Mac to make a transcript.</string><key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDocumentTypes</key><array><dict>
