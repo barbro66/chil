@@ -3,7 +3,7 @@ You are making a first-pass multimodal conversation analysis transcript of one v
 Work only in the current folder. It holds:
 
 - `meta.json`: the clip's name, length, frame rate and frame size.
-- `asr.txt`: the words with times from one pass of the speech recognition built into macOS. It gives no measure of how sure it was, so treat odd words as uncertain hearings. `silences.txt`: stretches where the sound level is low (start, end, length).
+- `asr.txt`: the words with times from one pass of the speech recognition built into macOS. The first line of the file says which recogniser made it. With Whisper, a word with `?` after its time was heard with low confidence: treat it as an uncertain hearing. The macOS recogniser gives no such mark, so there treat odd words as uncertain. `silences.txt`: stretches where the sound level is low (start, end, length).
 - `sheets/sNNN.jpg`: contact sheets, 2 frames a second, each frame stamped with its time.
 - `tools/method.md`, `tools/spec-format.md`, `tools/example-spec.py`: the method, the format of the file you write, and a real example.
 

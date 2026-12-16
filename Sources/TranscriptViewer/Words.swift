@@ -3,7 +3,7 @@ import Speech
 import AppKit
 
 /// The words of a clip from the speech recognition built into macOS. Nothing leaves the Mac, and no other program is needed.
-struct SpokenWord { var w: String; var t0: Double; var t1: Double }
+struct SpokenWord { var w: String; var t0: Double; var t1: Double; var p: Double = 1 }      // p: how sure the recogniser was (Whisper only)
 
 struct WordsError: LocalizedError { let text: String; init(_ t: String) { text = t }; var errorDescription: String? { text } }
 
@@ -35,6 +35,7 @@ enum NativeWords {
         say("Reading the sound")
         let audio = try await extractAudio(from: video)
         defer { try? FileManager.default.removeItem(at: audio) }
+        if Recogniser.chosen == .whisper { return try await WhisperWords.recognise(audio: audio, language: language, say: say) }
         let locale = Locale(identifier: language)
         if #available(macOS 26.0, *) {
             if let words = try await analyse(audio: audio, locale: locale, say: say) { return words }
@@ -117,7 +118,7 @@ enum NativeWords {
             n += 1; out.append(String(format: "%@  %02d  (S)   %@", fm(t0), n, text)); last = t1
         }
         out += ["", "", "Quick transcript of \(videoName) (\(short(duration)))",
-                "The words alone, from the speech recognition built into macOS (\(name(language))). No human has listened and nothing has been checked.",
+                "The words alone, from \(Recogniser.chosen == .whisper ? "Whisper speech recognition on this Mac" : "the speech recognition built into macOS") (\(name(language))). No human has listened and nothing has been checked.",
                 "Speakers, embodied conduct and stills are not in this transcript. Pauses are measured between recognised words and are approximate.",
                 "", "(S)   speaker not yet identified", "",
                 "#video \(videoName) \(Int(size.width))x\(Int(size.height))"]

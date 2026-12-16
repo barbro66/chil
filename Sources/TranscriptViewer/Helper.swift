@@ -131,10 +131,11 @@ enum Helper {
 
         let words = try await NativeWords.recognise(video: video, language: language) { print($0) }
         if words.isEmpty { throw WordsError("No words were recognised in this clip. Check that the language (\(NativeWords.name(language))) is right.") }
-        let list = words.map { ["w": $0.w, "t0": ($0.t0 * 100).rounded() / 100, "t1": ($0.t1 * 100).rounded() / 100, "p": 1.0] as [String: Any] }
+        let list = words.map { ["w": $0.w, "t0": ($0.t0 * 100).rounded() / 100, "t1": ($0.t1 * 100).rounded() / 100, "p": ($0.p * 100).rounded() / 100] as [String: Any] }
         try JSONSerialization.data(withJSONObject: list).write(to: work.appendingPathComponent("asr_native.json"))
-        var txt = "== macOS speech recognition (\(NativeWords.name(language))) ==\n"; var line: [SpokenWord] = []; var last: Double? = nil
-        func flush() { if let f = line.first { txt += String(format: "%7.2f  ", f.t0) + line.map { String(format: "%@@%.2f", $0.w, $0.t0) }.joined(separator: " ") + "\n" }; line = [] }
+        let whisper = Recogniser.chosen == .whisper
+        var txt = whisper ? "== Whisper speech recognition (\(NativeWords.name(language))). A word with ? after it was heard with low confidence. ==\n" : "== macOS speech recognition (\(NativeWords.name(language))) ==\n"; var line: [SpokenWord] = []; var last: Double? = nil
+        func flush() { if let f = line.first { txt += String(format: "%7.2f  ", f.t0) + line.map { String(format: "%@@%.2f%@", $0.w, $0.t0, $0.p < 0.5 ? "?" : "") }.joined(separator: " ") + "\n" }; line = [] }
         for w in words {
             if let l = last, w.t0 - l > 0.45 { flush(); txt += String(format: "         (gap %.1f)\n", w.t0 - l) }
             line.append(w); last = w.t1

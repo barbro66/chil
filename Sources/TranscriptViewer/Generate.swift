@@ -167,6 +167,9 @@ struct GenerateChoice: View {
                  ? "The words appear after \(mins(s.quickMinutes)), so you can start work. \(s.maker.who) then adds speakers, conduct and stills in the background: \(mins(s.estimateMinutes)) in all for this clip."
                  : "The talk only: the words and their times from the speech recognition in macOS, without speakers. It is made on this Mac, nothing is sent anywhere, and it takes \(mins(s.nativeMinutes)) for this clip.")
                 .font(Th.ui(13)).foregroundStyle(Th.mut).fixedSize(horizontal: false, vertical: true)
+            Picker("Speech recognition", selection: Binding(get: { Recogniser.chosen }, set: { Recogniser.chosen = $0; s.objectWillChange.send() })) {
+                ForEach(Recogniser.allCases) { Text($0.label).tag($0) }
+            }.font(Th.ui(13)).frame(maxWidth: 520, alignment: .leading)
             Picker("Language of the talk", selection: Binding(get: { s.genLanguage }, set: { s.genLanguage = $0 })) {
                 ForEach(NativeWords.languages, id: \.id) { Text($0.name).tag($0.id) }
             }.font(Th.ui(13)).frame(maxWidth: 300, alignment: .leading)
