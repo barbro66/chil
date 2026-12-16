@@ -34,6 +34,13 @@ The transcript of `clip.mov` is `clip.txt` in the same folder. It is plain text 
 
 A transcript without times can be used too. Choose File, Import Transcript, or put it beside the video under the same name. The app then gives each line of talk a time by matching its words to the speech recognition in macOS, and keeps your file as `clip.previous.txt`. These times are approximate: check them against the recording.
 
+## Editing the transcript
+
+There are two ways to change a transcript, and both change the same plain text file.
+
+- In the app: double-click a line. Its time, number, speaker, talk and conduct rows open in a small editor. Command-Return saves and Escape cancels.
+- In your own text editor: choose Open plain text. The app shows your changes as soon as you save the file.
+
 ## Requirements
 
 - macOS 14 or later. The talk-only transcript works best on macOS 26.
