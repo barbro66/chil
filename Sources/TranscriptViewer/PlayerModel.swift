@@ -31,6 +31,9 @@ final class AppState: ObservableObject {
     @Published var largeStills: Bool = UserDefaults.standard.bool(forKey: "largeStills") { didSet { UserDefaults.standard.set(largeStills, forKey: "largeStills") } }
     /// On: the detailed timeline has a row of small pictures from the video, one a second (View > Thumbnail Timeline).
     @Published var showFilm: Bool = (UserDefaults.standard.object(forKey: "showFilm") as? Bool) ?? true { didSet { UserDefaults.standard.set(showFilm, forKey: "showFilm") } }
+    /// On: J plays backwards, K pauses and L plays forwards, as in video editors, and Shift+L loops (Settings). Off: L loops.
+    @Published var jklKeys: Bool = UserDefaults.standard.bool(forKey: "jklKeys") { didSet { UserDefaults.standard.set(jklKeys, forKey: "jklKeys") } }
+    var loopKey: String { jklKeys ? "Shift+L" : "L" }
     @Published var filmVersion = 0            // goes up when a new picture for the thumbnail timeline is ready
     let film = FilmCache()
     /// Off: the transcript side is hidden and the video side has the whole window (View > Transcript).
@@ -106,7 +109,13 @@ final class AppState: ObservableObject {
             case 124: if self.isPlaying && !shift, let sel = self.selection, self.time < sel.upperBound - 0.05 { self.skipToOut() } else { self.step(shift ? 5 : 1) }; return nil
             default: break
             }
-            switch ev.charactersIgnoringModifiers?.lowercased() {
+            let key = ev.charactersIgnoringModifiers?.lowercased()
+            if self.jklKeys, !shift, let key, ["j", "k", "l"].contains(key) {
+                if ev.isARepeat { return nil }          // a key held down does not run through the speeds
+                if key == "k" { self.player.pause() } else { self.shuttle(forward: key == "l") }
+                return nil
+            }
+            switch key {
             case ",": self.frame(-1); return nil
             case ".": self.frame(1); return nil
             case "c": self.subtitles.toggle(); return nil
@@ -176,7 +185,11 @@ final class AppState: ObservableObject {
     private func tick(_ t: Double) {
         guard t.isFinite else { return }
         time = t
-        if let w = loopWindow, isPlaying, t >= w.upperBound || t < w.lowerBound - 0.3 { seek(w.lowerBound, keepLoop: true, mark: false) }
+        if let w = loopWindow, isPlaying {
+            if player.rate < 0 {        // backwards: from the start of the part to its end
+                if t <= w.lowerBound || t > w.upperBound + 0.3 { seek(w.upperBound, keepLoop: true, mark: false) }
+            } else if t >= w.upperBound || t < w.lowerBound - 0.3 { seek(w.lowerBound, keepLoop: true, mark: false) }
+        }
         let i = transcript.index(at: t)
         if i != current { current = i }
     }
@@ -277,6 +290,25 @@ final class AppState: ObservableObject {
             if duration > 0, time >= duration - 0.05 { seek(0) }
             if loopWindow == nil || loop != .part { mark(time) }
             player.playImmediately(atRate: rate)
+        }
+    }
+    /// J and L: plays backwards or forwards at the chosen speed. Again in the same direction doubles it, up to eight times.
+    func shuttle(forward: Bool) {
+        guard let item = player.currentItem else { return }
+        let now = player.rate
+        if now == 0 {
+            if forward, duration > 0, time >= duration - 0.05 { seek(0) }
+            if loopWindow == nil || loop != .part { mark(time) }
+        }
+        let same = forward ? now > 0 : now < 0
+        var speed = same ? min(abs(now) * 2, rate * 8) : rate
+        if forward {
+            if speed > 2, !item.canPlayFastForward { speed = 2 }
+            player.playImmediately(atRate: speed)
+        } else {
+            guard item.canPlayReverse else { return }
+            if speed > 1, !item.canPlayFastReverse { speed = 1 }
+            player.rate = -speed
         }
     }
     func step(_ d: Double) { seek(time + d) }
