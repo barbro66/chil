@@ -629,6 +629,7 @@ struct LineRow: View {
                 (Text(h).font(Th.ui(15, .semibold)).foregroundColor(Th.fg) + Text(" " + line.headingSpan).font(Th.ui(15)).foregroundColor(Th.mut))
                     .padding(.leading, fit.gutter + 16).padding(.top, 26).padding(.bottom, 8)
             }
+            if s.editing == line.id { LineEditor(fit: fit) } else {
             HStack(alignment: .top, spacing: 10) {
                 if fit.gutter > 0 {
                     VStack(alignment: .trailing, spacing: 4) {
@@ -672,7 +673,9 @@ struct LineRow: View {
             .contentShape(Rectangle())
             .onHover { hover = $0 }
             .onTapGesture { s.seekLine(line.id) }
-            .help(clock(line.t0, decimals: 2))
+            .simultaneousGesture(TapGesture(count: 2).onEnded { s.beginEdit(line) })
+            .help(clock(line.t0, decimals: 2) + ". Double-click to edit this line.")
+            }
         }
     }
 }

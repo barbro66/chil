@@ -46,6 +46,10 @@ final class AppState: ObservableObject {
     /// On: the detailed timeline has a row of small pictures from the video, one a second (View > Thumbnail Timeline).
     @Published var showFilm: Bool = (UserDefaults.standard.object(forKey: "showFilm") as? Bool) ?? true { didSet { UserDefaults.standard.set(showFilm, forKey: "showFilm") } }
     /// On: J plays backwards, K pauses and L plays forwards, as in video editors, and Shift+L loops (Settings). Off: L loops.
+    @Published var editing: Int? = nil        // the line of the transcript that is being edited in place
+    var editText = ""                         // its text as it stands in the file, changed by the editor
+    var editOriginal: [String] = []           // those lines of the file when the edit began
+    var editStart = 0
     @Published var jklKeys: Bool = UserDefaults.standard.bool(forKey: "jklKeys") { didSet { UserDefaults.standard.set(jklKeys, forKey: "jklKeys") } }
     var loopKey: String { jklKeys ? "Shift+L" : "L" }
     @Published var filmVersion = 0            // goes up when a new picture for the thumbnail timeline is ready

@@ -26,6 +26,7 @@ struct TLine: Identifiable {
     var translation: String = ""    // a free translation of the talk, shown in italics under it
     var plainTalk: String = ""      // the talk without the conduct symbols and the padding that makes room for them
     var headingSpan: String = ""    // its time span, shown lighter
+    var src: Int = -1               // the line of the file this line of talk starts on (for editing)
     var speakerID: String { spk.trimmingCharacters(in: CharacterSet(charactersIn: "() ")) }
     var uncertainSpeaker: Bool { spk.hasPrefix("(") }
     /// The talk without action symbols and timed pauses, for subtitles.
@@ -147,7 +148,7 @@ struct Transcript {
         var pendingExt: [Int] = []        // extract headings waiting for their first line
         var notesMode = false, notes: [String] = []
         let clean = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").replacingOccurrences(of: "\u{00A0}", with: " ")
-        for raw in clean.components(separatedBy: "\n") {
+        for (fileLine, raw) in clean.components(separatedBy: "\n").enumerated() {
             let line = untab(raw)
             if line.hasPrefix("#") {
                 // lines of data. One that is wrong is left out.
@@ -223,6 +224,7 @@ struct Transcript {
                 if num.isEmpty && spk.isEmpty && talk.trimmingCharacters(in: .whitespaces).isEmpty { continue }      // a time with nothing after it
                 var l = TLine(id: t.lines.count, t0: t0, t1: t0, num: num, spk: spk, talk: talk)
                 l.heading = pendingHeading; l.headingSpan = pendingSpan; pendingHeading = nil
+                l.src = fileLine
                 t.lines.append(l)
                 plain.append(pad(num, 4) + pad(spk, 6) + talk)
                 t.maxChars = max(t.maxChars, 18 + talk.count)
