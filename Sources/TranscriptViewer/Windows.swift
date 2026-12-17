@@ -52,14 +52,19 @@ struct ViewerWindow: View {
                 state.window = w
                 // windows are not brought back at the next launch (a crash or a forced quit would otherwise reopen them all, empty)
                 w?.isRestorable = false
-                // at most one empty window: a second one, made by SwiftUI or left from before, closes
-                if url == nil, let w, let other = AppPrefs.shared.windows.first(where: { $0 !== state && $0.videoURL == nil && !$0.opening && $0.window != nil }) {
-                    DispatchQueue.main.async { w.close(); other.window?.makeKeyAndOrderFront(nil) }
-                }
             })
             .focusedSceneObject(state)
             .onAppear {
                 AppPrefs.shared.add(state)
+                // at most one empty window: a later empty one (New Window, or one brought back from before) closes and the earlier one comes forward
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    guard url == nil, state.videoURL == nil, !state.opening, AppPrefs.shared.pending.isEmpty else { return }
+                    let all = AppPrefs.shared.windows
+                    guard let me = all.firstIndex(where: { $0 === state }),
+                          let other = all[..<me].first(where: { $0.videoURL == nil && !$0.opening }) else { return }
+                    state.window?.close()
+                    other.window?.makeKeyAndOrderFront(nil)
+                }
                 if AppPrefs.shared.newWindow == nil { AppPrefs.shared.newWindow = { openWindow(value: $0) } }
                 NSApplication.shared.activate(ignoringOtherApps: true)
                 debugLog("window appears with \(url?.path ?? "nothing") windows \(AppPrefs.shared.windows.count)")
