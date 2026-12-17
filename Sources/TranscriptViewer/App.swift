@@ -4,87 +4,104 @@ import AVFoundation
 import UniformTypeIdentifiers
 
 struct TranscriptViewerApp: App {
-    @ObservedObject private var state = AppState.shared
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @ObservedObject private var prefs = AppPrefs.shared
     init() {
-        UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")   // always start with the one window, whatever was open last time
+        UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")   // always start with one empty window, whatever was open last time
         NSApplication.shared.setActivationPolicy(.regular)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { selfTest(AppState.shared) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if let s = AppPrefs.shared.windows.first { selfTest(s) } }
     }
     var body: some Scene {
-        Window("Chil", id: "main") {
-            ContentView()
-                .environmentObject(state)
-                .frame(minWidth: 900, minHeight: 600)
-                .navigationTitle(state.windowTitle)
-                .onAppear {
-                    NSApplication.shared.activate(ignoringOtherApps: true)
-                    // a video path given on the command line is opened at launch
-                    if state.videoURL == nil, let p = CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) }) {
-                        state.open(URL(fileURLWithPath: p))
-                    }
-                }
-                .onOpenURL { url in if url.isFileURL { state.open(url) } }
+        // one window for each clip; the clip's URL is the window's value
+        WindowGroup("Chil", id: "viewer", for: URL.self) { $url in
+            ViewerWindow(url: $url)
         }
-        .commands {
-            CommandGroup(replacing: .newItem) {
-                Button("Open Video…") { openPanel(state) }.keyboardShortcut("o")
-                Menu("Open Recent") {
-                    ForEach(state.recents.filter { FileManager.default.fileExists(atPath: $0) }, id: \.self) { p in
-                        Button(recentLabel(p, among: state.recents)) { state.open(URL(fileURLWithPath: p)) }
-                    }
-                    if !state.recents.isEmpty { Divider() }
-                    Button("Clear Menu") { state.recents = [] }.disabled(state.recents.isEmpty)
-                }
-                Button("Import Transcript…") { state.importTranscript() }.keyboardShortcut("i", modifiers: [.command, .shift]).disabled(state.videoURL == nil || state.genRunning)
-                Button("Open Plain Text") { state.openPlainText() }.keyboardShortcut("e").disabled(state.sidecarURL == nil)
-                Button("Reload Transcript") { state.reloadTranscript() }.keyboardShortcut("r")
-                Divider()
-                Button("Generate Transcript…") { if state.transcript.lines.isEmpty { state.askGenerate = true } else { state.askRegenerate = true } }
-                    .keyboardShortcut("g", modifiers: [.command, .shift]).disabled(state.videoURL == nil || state.genRunning)
-            }
-            CommandGroup(replacing: .printItem) {
-                Button("Print Transcript…") { state.askExport = true }.keyboardShortcut("p").disabled(state.transcript.lines.isEmpty)
-                Button("Export Web Viewer…") { state.exportWeb() }.disabled(state.transcript.lines.isEmpty || state.trimBusy)
-                Button(state.server != nil ? "Sharing Session…" : "Share Session…") { state.startSharing() }.keyboardShortcut("s", modifiers: [.command, .option]).disabled(state.transcript.lines.isEmpty || state.sidecarURL == nil)
-                Button("Export Transcript as PDF…") { state.askExport = true }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(state.transcript.lines.isEmpty)
-            }
-            CommandGroup(after: .toolbar) {
-                Toggle("Transcript", isOn: $state.showTranscript).keyboardShortcut("t", modifiers: [.command, .shift])
-                Toggle("Mondada Transcript", isOn: $state.showMondada).keyboardShortcut("m", modifiers: [.command, .shift])
-                Toggle("Translation", isOn: $state.showTranslation)
-                Toggle("Thumbnail Timeline", isOn: $state.showFilm)
-                Toggle("Waveform", isOn: $state.showWave)
-                Toggle("Stills", isOn: $state.showStills).keyboardShortcut("k", modifiers: [.command, .shift])
-                Toggle("Large Stills", isOn: $state.largeStills).disabled(!state.showStills)
-                Toggle("Subtitles", isOn: $state.subtitles)
-                Divider()
-                Button("Standard Video (40%)") { state.largeVideo = false }.keyboardShortcut("1")
-                Button("Large Video") { state.largeVideo = true }.keyboardShortcut("2")
-                Divider()
-                Button("Zoom In") { state.setZoom(state.zoom * 1.5) }.keyboardShortcut("+")
-                Button("Zoom Out") { state.setZoom(state.zoom / 1.5) }.keyboardShortcut("-")
-                Button("Whole Picture") { state.zoomReset() }.keyboardShortcut("0")
-            }
-            CommandGroup(after: .pasteboard) {
-                Button("Copy Plain-Text Transcript") { state.copyTranscript() }.keyboardShortcut("c", modifiers: [.command, .shift])
-                Button("Rename Speaker…") { state.askRename = true }.disabled(state.transcript.speakers.isEmpty || state.sidecarURL == nil || state.genRunning)
-                Divider()
-                Button("Mark In") { state.markIn() }.disabled(state.videoURL == nil)
-                Button("Mark Out") { state.markOut() }.disabled(state.videoURL == nil)
-                Button("Clear Marks") { state.clearMarks() }.disabled(state.inPoint == nil && state.outPoint == nil)
-                Button("Trim to Marked Section…") { state.trimSelection() }.keyboardShortcut("t").disabled(state.selection == nil || state.trimBusy)
-            }
-        }
+        .commands { ChilCommands() }
         Settings { SettingsView() }
     }
 }
 
-func openPanel(_ state: AppState) {
+/// The menus act on the window in front; with no viewer window in front, its items are disabled.
+struct ChilCommands: Commands {
+    @FocusedObject private var state: AppState?
+    @ObservedObject private var prefs = AppPrefs.shared
+    @Environment(\.openWindow) private var openWindow
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("New Window") { openWindow(id: "viewer") }.keyboardShortcut("n")
+            Button("Open Video…") { openPanel(state) }.keyboardShortcut("o")
+            Menu("Open Recent") {
+                ForEach(prefs.recents.filter { FileManager.default.fileExists(atPath: $0) }, id: \.self) { p in
+                    Button(recentLabel(p, among: prefs.recents)) { AppPrefs.shared.open(URL(fileURLWithPath: p), preferring: state) }
+                }
+                if !prefs.recents.isEmpty { Divider() }
+                Button("Clear Menu") { prefs.recents = [] }.disabled(prefs.recents.isEmpty)
+            }
+            Button("Import Transcript…") { state?.importTranscript() }.keyboardShortcut("i", modifiers: [.command, .shift]).disabled(state?.videoURL == nil || state?.genRunning == true)
+            Button("Open Plain Text") { state?.openPlainText() }.keyboardShortcut("e").disabled(state?.sidecarURL == nil)
+            Button("Reload Transcript") { state?.reloadTranscript() }.keyboardShortcut("r").disabled(state?.videoURL == nil)
+            Divider()
+            Button("Generate Transcript…") { if let s = state { if s.transcript.lines.isEmpty { s.askGenerate = true } else { s.askRegenerate = true } } }
+                .keyboardShortcut("g", modifiers: [.command, .shift]).disabled(state?.videoURL == nil || state?.genRunning == true)
+        }
+        CommandGroup(replacing: .printItem) {
+            let empty = state?.transcript.lines.isEmpty ?? true
+            Button("Print Transcript…") { state?.askExport = true }.keyboardShortcut("p").disabled(empty)
+            Button("Export Web Viewer…") { state?.exportWeb() }.disabled(empty || state?.trimBusy == true)
+            Button(state?.server != nil ? "Sharing Session…" : "Share Session…") { state?.startSharing() }.keyboardShortcut("s", modifiers: [.command, .option]).disabled(empty || state?.sidecarURL == nil)
+            Button("Export Transcript as PDF…") { state?.askExport = true }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(empty)
+        }
+        CommandGroup(after: .toolbar) {
+            if let s = state { ViewMenu(state: s) }
+        }
+        CommandGroup(after: .pasteboard) {
+            if let s = state { EditMenu(state: s) }
+        }
+    }
+}
+
+/// The View menu items for one window's state (they need bindings, so the state must be there).
+struct ViewMenu: View {
+    @ObservedObject var state: AppState
+    var body: some View {
+        Toggle("Transcript", isOn: $state.showTranscript).keyboardShortcut("t", modifiers: [.command, .shift])
+        Toggle("Mondada Transcript", isOn: $state.showMondada).keyboardShortcut("m", modifiers: [.command, .shift])
+        Toggle("Translation", isOn: $state.showTranslation)
+        Toggle("Thumbnail Timeline", isOn: $state.showFilm)
+        Toggle("Waveform", isOn: $state.showWave)
+        Toggle("Stills", isOn: $state.showStills).keyboardShortcut("k", modifiers: [.command, .shift])
+        Toggle("Large Stills", isOn: $state.largeStills).disabled(!state.showStills)
+        Toggle("Subtitles", isOn: $state.subtitles)
+        Divider()
+        Button("Standard Video (40%)") { state.largeVideo = false }.keyboardShortcut("1")
+        Button("Large Video") { state.largeVideo = true }.keyboardShortcut("2")
+        Divider()
+        Button("Zoom In") { state.setZoom(state.zoom * 1.5) }.keyboardShortcut("+")
+        Button("Zoom Out") { state.setZoom(state.zoom / 1.5) }.keyboardShortcut("-")
+        Button("Whole Picture") { state.zoomReset() }.keyboardShortcut("0")
+    }
+}
+
+struct EditMenu: View {
+    @ObservedObject var state: AppState
+    var body: some View {
+        Button("Copy Plain-Text Transcript") { state.copyTranscript() }.keyboardShortcut("c", modifiers: [.command, .shift])
+        Button("Rename Speaker…") { state.askRename = true }.disabled(state.transcript.speakers.isEmpty || state.sidecarURL == nil || state.genRunning)
+        Divider()
+        Button("Mark In") { state.markIn() }.disabled(state.videoURL == nil)
+        Button("Mark Out") { state.markOut() }.disabled(state.videoURL == nil)
+        Button("Clear Marks") { state.clearMarks() }.disabled(state.inPoint == nil && state.outPoint == nil)
+        Button("Trim to Marked Section…") { state.trimSelection() }.keyboardShortcut("t").disabled(state.selection == nil || state.trimBusy)
+    }
+}
+
+/// Open Video: into this window when it is empty, otherwise into a new one.
+func openPanel(_ state: AppState?) {
     let p = NSOpenPanel()
     p.allowedContentTypes = [.movie, .video, .mpeg4Movie, .quickTimeMovie]
     p.allowsMultipleSelection = false
     p.message = "Choose a video. Its transcript is the .txt file of the same name beside it."
-    if p.runModal() == .OK, let u = p.url { state.open(u) }
+    if p.runModal() == .OK, let u = p.url { AppPrefs.shared.open(u, preferring: state) }
 }
 
 /// Development check, used only when the environment asks for it:

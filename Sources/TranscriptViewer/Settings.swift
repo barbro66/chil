@@ -51,10 +51,11 @@ enum KeyStore {
 
 extension AppState {
     var maker: Maker { Maker(rawValue: UserDefaults.standard.string(forKey: "maker") ?? "") ?? .cli }
-    func model(for m: Maker) -> String {
+    static func model(for m: Maker) -> String {
         let v = (UserDefaults.standard.string(forKey: "model.\(m.rawValue)") ?? "").trimmingCharacters(in: .whitespaces)
         return v.isEmpty ? m.defaultModel : v
     }
+    func model(for m: Maker) -> String { AppState.model(for: m) }
     var claudeToolFound: Bool { ClaudeTool.path != nil }
     /// What stops a Mondada transcript being made with the present settings; nil when nothing does.
     var makerProblem: String? {
@@ -75,7 +76,7 @@ extension AppState {
 }
 
 struct SettingsView: View {
-    @ObservedObject private var app = AppState.shared
+    @ObservedObject private var app = AppPrefs.shared
     @AppStorage("maker") private var makerRaw = Maker.cli.rawValue
     @AppStorage("model.anthropic") private var modelAnthropic = ""
     @AppStorage("model.openai") private var modelOpenAI = ""
@@ -188,7 +189,7 @@ struct SettingsView: View {
     private func check() {
         let m = maker
         guard let key = KeyStore.get(m) else { status = "The key could not be read from the keychain."; return }
-        let wanted = AppState.shared.model(for: m)
+        let wanted = AppState.model(for: m)
         var req = URLRequest(url: m.modelsURL); req.timeoutInterval = 20
         if m == .openai { req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
         else { req.setValue(key, forHTTPHeaderField: "x-api-key"); req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version") }

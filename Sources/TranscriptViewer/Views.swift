@@ -52,7 +52,8 @@ struct PlayerView: NSViewRepresentable {
 
 struct VideoBox: View {
     @EnvironmentObject var s: AppState
-    @ObservedObject private var slowClock = AppState.shared.slowClock      // draws this view again a few times a second as the video plays
+    @ObservedObject private var prefs = AppPrefs.shared
+    @EnvironmentObject private var slowClock: SlowClock      // draws this view again a few times a second as the video plays
     @State private var dragLast: CGSize? = nil
     @State private var pinchBase: CGFloat? = nil
     var body: some View {
@@ -85,11 +86,11 @@ struct VideoBox: View {
                         Text("File > Open Video, or drop a video file here.\nThe transcript is the .txt file of the same name beside the video.")
                             .font(Th.ui(13)).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.75))
                         Button("Open Video…") { openPanel(s) }.buttonStyle(Boxed())
-                        let recent = s.recents.filter { FileManager.default.fileExists(atPath: $0) }.prefix(6)
+                        let recent = prefs.recents.filter { FileManager.default.fileExists(atPath: $0) }.prefix(6)
                         if !recent.isEmpty {
                             Text("Recent").font(Th.ui(12)).foregroundStyle(.white.opacity(0.6)).padding(.top, 6)
                             ForEach(Array(recent), id: \.self) { p in
-                                Button(recentLabel(p, among: s.recents)) { s.open(URL(fileURLWithPath: p)) }
+                                Button(recentLabel(p, among: prefs.recents)) { AppPrefs.shared.open(URL(fileURLWithPath: p), preferring: s) }
                                     .buttonStyle(.plain).font(Th.ui(13)).foregroundStyle(.white).underline()
                             }
                         }
@@ -291,7 +292,7 @@ struct Controls: View {
 /// The whole recording: extracts, talk by speaker, stills, the part that loops, the play start and the playhead. Click or drag to move.
 struct OverviewBar: View {
     @EnvironmentObject var s: AppState
-    @ObservedObject private var slowClock = AppState.shared.slowClock      // draws this view again a few times a second as the video plays
+    @EnvironmentObject private var slowClock: SlowClock      // draws this view again a few times a second as the video plays
     var body: some View {
         GeometryReader { g in
             Canvas { ctx, size in
@@ -337,7 +338,7 @@ struct OverviewBar: View {
 /// The playhead stays in place and the strip moves under it. Drag to scrub.
 struct Timeline: View {
     @EnvironmentObject var s: AppState
-    @ObservedObject private var playClock = AppState.shared.playClock      // draws this view again as the video plays
+    @EnvironmentObject private var playClock: PlayClock      // draws this view again as the video plays
     @State private var dragFrom: Double? = nil
     @State private var width: CGFloat = 0
     let px: CGFloat = 70, labW: CGFloat = 74, rulerH: CGFloat = 30, rowH: CGFloat = 24
@@ -488,7 +489,7 @@ struct Timeline: View {
 /// What is going on at the playhead, one line for each row of the timeline.
 /// The play position as text. It is a view of its own so that the buttons and menus beside it are not drawn again on every frame.
 struct ClockLabel: View {
-    @ObservedObject private var playClock = AppState.shared.playClock
+    @EnvironmentObject private var playClock: PlayClock
     var body: some View {
         Text(clock(playClock.time, decimals: 2)).font(Th.mono(13)).foregroundStyle(Th.fg).monospacedDigit()
             .frame(minWidth: 62, alignment: .trailing).fixedSize()
@@ -497,7 +498,7 @@ struct ClockLabel: View {
 
 struct NowPanel: View {
     @EnvironmentObject var s: AppState
-    @ObservedObject private var slowClock = AppState.shared.slowClock      // draws this view again a few times a second as the video plays
+    @EnvironmentObject private var slowClock: SlowClock      // draws this view again a few times a second as the video plays
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(s.visibleTracks) { tr in
