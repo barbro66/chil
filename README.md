@@ -2,13 +2,13 @@
 
 <img src="Icon/Chil-1024.png" width="96" alt="The Chil icon">
 
-A Mac app for viewing video alongside a conversation analysis transcript. Designed to support joint data sessions and individual analysis. It reads Jefferson talk and Mondada embodied conduct from a plain text file, and it can make a first-pass transcript of a clip using OpenAI or Claude. 
+A Mac and iPad app for viewing video alongside a conversation analysis transcript. Designed to support joint data sessions and individual analysis. It reads Jefferson talk and Mondada embodied conduct from a plain text file, and it can make a first-pass transcript of a clip using OpenAI or Claude. 
 
 To support the needs of your data session, the Mondada notation and the transcript can be hidden, and the video zoomed in on specific features. You can also scrub through the video and flexibly jump around a large video file using the mouse, keyboard or transcript. The transcript generated is a plain text file. Existing text files can be imported and edited in the app. The app will analyse the audio and add timing data if it is not there.
 
 ![The Chil window: the video and timelines on the left, the transcript with stills on the right](docs/main-window.jpg)
 
-Status: an early version, used by a few people. Expect faults. There is also an early iPad version (see below).
+Status: an early version, used by a few people. Expect faults. The iPad app is newer and does less (see below).
 
 ## What it does
 
