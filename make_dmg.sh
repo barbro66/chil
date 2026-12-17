@@ -4,7 +4,8 @@
 set -e
 cd "$(dirname "$0")"
 UNIVERSAL=1 ./make_app.sh
-STAGE="$(mktemp -d)/Chil"; mkdir -p "$STAGE"
+TMP="$(mktemp -d)"; STAGE="$TMP/Chil"; mkdir -p "$STAGE"
+trap 'rm -rf "$TMP"' EXIT        # no stray copies of the app are left behind for Launch Services to find
 cp -R Chil.app "$STAGE/"; ln -s /Applications "$STAGE/Applications"
 cat > "$STAGE/Read me first.txt" <<'T'
 Chil: a viewer for video with a conversation analysis transcript
