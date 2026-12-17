@@ -48,7 +48,15 @@ struct ViewerWindow: View {
             .environmentObject(state.slowClock)
             .frame(minWidth: 900, minHeight: 600)
             .navigationTitle(state.windowTitle)
-            .background(WindowReader { state.window = $0 })
+            .background(WindowReader { w in
+                state.window = w
+                // windows are not brought back at the next launch (a crash or a forced quit would otherwise reopen them all, empty)
+                w?.isRestorable = false
+                // at most one empty window: a second one, made by SwiftUI or left from before, closes
+                if url == nil, let w, AppPrefs.shared.windows.contains(where: { $0 !== state && $0.videoURL == nil && !$0.opening && $0.window != nil }) {
+                    DispatchQueue.main.async { w.close() }
+                }
+            })
             .focusedSceneObject(state)
             .onAppear {
                 AppPrefs.shared.add(state)
