@@ -8,20 +8,26 @@ enum LoopMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-final class Clock: ObservableObject { @Published var time: Double = 0 }
+class Clock: ObservableObject { @Published var time: Double = 0 }
+/// The two clocks are told apart by type, so that each window can hand its own to its views through the environment.
+final class PlayClock: Clock {}
+final class SlowClock: Clock {}
 
+/// The state of one viewer window: its clip, player, transcript, sharing and transcript making. Each window has its own;
+/// what belongs to the whole app is in AppPrefs (Windows.swift).
 final class AppState: ObservableObject {
-    static let shared = AppState()
     let player = AVPlayer()
+    weak var window: NSWindow?                 // the window this state belongs to (keys answer only there)
+    var opening = false                        // a clip is being opened in this window
     @Published var videoURL: URL?
     @Published var sidecarURL: URL?
     @Published var transcript = Transcript()
     /// The play position changes 30 times a second. It lives in an object of its own, so that only the views that show the
     /// position are drawn again at that rate; the transcript is drawn again only when the current line changes.
-    let playClock = Clock()
+    let playClock = PlayClock()
     /// The same position, passed on at most five times a second while the video plays (and at once when it is paused or moved by hand).
     /// For the views that do not need every frame: the subtitle, the whole-clip bar and the panel of what is going on now.
-    let slowClock = Clock()
+    let slowClock = SlowClock()
     var time: Double {
         get { playClock.time }
         set {
@@ -52,7 +58,7 @@ final class AppState: ObservableObject {
     var editText = ""                         // its text as it stands in the file, changed by the editor
     var editOriginal: [String] = []           // those lines of the file when the edit began
     var editStart = 0
-    @Published var jklKeys: Bool = UserDefaults.standard.object(forKey: "jklKeys") as? Bool ?? true { didSet { UserDefaults.standard.set(jklKeys, forKey: "jklKeys") } }
+    var jklKeys: Bool { AppPrefs.shared.jklKeys }
     var loopKey: String { jklKeys ? "Shift+L" : "L" }
     @Published var wave: [Float] = []          // the sound level, 100 values a second, for the waveform
     var wavePauses: [(Double, Double)] = []    // quiet stretches of 0.2 s or more, labelled with their length
@@ -86,7 +92,7 @@ final class AppState: ObservableObject {
     @Published var cx: CGFloat = 0.5
     @Published var cy: CGFloat = 0.5
     @Published var copied = false
-    @Published var recents: [String] = (UserDefaults.standard.stringArray(forKey: "recentVideos") ?? []) { didSet { UserDefaults.standard.set(recents, forKey: "recentVideos") } }   // videos opened lately, newest first
+    var recents: [String] { AppPrefs.shared.recents }
     // a marked section and its saving (see Trim.swift)
     @Published var inPoint: Double? = nil
     @Published var outPoint: Double? = nil
@@ -124,14 +130,19 @@ final class AppState: ObservableObject {
             self?.tick(t.seconds)
         }
         rateObs = player.observe(\.rate, options: [.new]) { [weak self] p, _ in
-            DispatchQueue.main.async { guard let self else { return }; self.isPlaying = p.rate != 0; if !self.isPlaying { self.slowClock.time = self.playClock.time } }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isPlaying = p.rate != 0
+                if self.isPlaying { AppPrefs.shared.playing(self) } else { self.slowClock.time = self.playClock.time }
+            }
         }
         player.actionAtItemEnd = .pause
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in self?.checkSidecar() }
         RunLoop.main.add(timer, forMode: .common)       // also while a menu is open or the window is being resized
         watch = timer
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] ev in
-            guard let self, self.videoURL != nil else { return ev }
+            // the monitor sees the keys of every window in the app: answer only for this one
+            guard let self, self.videoURL != nil, let w = self.window, ev.window === w else { return ev }
             if ev.modifierFlags.contains(.command) || ev.modifierFlags.contains(.control) || ev.modifierFlags.contains(.option) { return ev }
             if NSApp.keyWindow?.firstResponder is NSTextView { return ev }
             let shift = ev.modifierFlags.contains(.shift)
@@ -162,6 +173,18 @@ final class AppState: ObservableObject {
             default: return ev
             }
         }
+    }
+
+    /// The window is closing: stop everything this clip has running. (A single window used to live until the app quit.)
+    func close() {
+        if server != nil { stopSharing() }
+        if genRunning { cancelGenerate() }
+        waveTask?.cancel(); waveTask = nil
+        watch?.invalidate(); watch = nil
+        if let k = keyMonitor { NSEvent.removeMonitor(k); keyMonitor = nil }
+        if let o = observer { player.removeTimeObserver(o); observer = nil }
+        rateObs?.invalidate(); rateObs = nil
+        player.pause(); player.replaceCurrentItem(with: nil)
     }
 
     func mark(_ t: Double) { playStart = min(max(0, t), max(0, duration)) }
@@ -228,7 +251,9 @@ final class AppState: ObservableObject {
     }
 
     func open(_ url: URL) {
+        opening = true
         Task { @MainActor in
+            defer { self.opening = false }
             let asset = AVURLAsset(url: url)
             var dur = 0.0
             var size = CGSize(width: 16, height: 9)
@@ -271,7 +296,7 @@ final class AppState: ObservableObject {
             if !FileManager.default.fileExists(atPath: side.path), !self.genRunning, ProcessInfo.processInfo.environment["TV_SNAPSHOT"] == nil { self.askGenerate = true }
             else if FileManager.default.fileExists(atPath: side.path), ProcessInfo.processInfo.environment["TV_SNAPSHOT"] == nil { self.timeSidecarIfNeeded(video: url, side: side) }
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
-            self.recents = ([url.path] + self.recents.filter { $0 != url.path }).prefix(12).map { $0 }
+            AppPrefs.shared.remember(url)
         }
     }
 

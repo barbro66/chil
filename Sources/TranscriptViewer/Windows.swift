@@ -1,0 +1,119 @@
+import SwiftUI
+import AppKit
+
+/// What belongs to the app rather than to one window: the recent files, the J K L setting, and the open viewer windows.
+/// Each viewer window has its own AppState (its clip, player, transcript, sharing and transcript making).
+final class AppPrefs: ObservableObject {
+    static let shared = AppPrefs()
+    @Published var recents: [String] = (UserDefaults.standard.stringArray(forKey: "recentVideos") ?? []) { didSet { UserDefaults.standard.set(recents, forKey: "recentVideos") } }   // videos opened lately, newest first
+    /// On: J plays backwards, K pauses and L plays forwards, as in video editors, and Shift+L loops (Settings). Off: L loops.
+    @Published var jklKeys: Bool = UserDefaults.standard.object(forKey: "jklKeys") as? Bool ?? true { didSet { UserDefaults.standard.set(jklKeys, forKey: "jklKeys") } }
+
+    /// The state of every open viewer window, oldest first.
+    private let live = NSHashTable<AppState>.weakObjects()
+    var windows: [AppState] { live.allObjects }
+    func add(_ s: AppState) { live.add(s) }
+    func remove(_ s: AppState) { live.remove(s) }
+
+    /// Opens a new viewer window for a clip; set by the first window, which has SwiftUI's openWindow.
+    var newWindow: ((URL) -> Void)?
+    /// Clips asked for before any window could open them (at launch, from the Finder).
+    var pending: [URL] = []
+
+    func remember(_ url: URL) { recents = ([url.path] + recents.filter { $0 != url.path }).prefix(12).map { $0 } }
+
+    /// Opens a clip: brings forward the window that already has it, uses an empty window, or opens a new one.
+    func open(_ url: URL, preferring here: AppState? = nil) {
+        let u = url.standardizedFileURL
+        if let w = windows.first(where: { $0.videoURL?.standardizedFileURL == u }) { w.window?.makeKeyAndOrderFront(nil); return }
+        if let h = here, h.videoURL == nil { h.open(u); return }
+        if let e = windows.first(where: { $0.videoURL == nil && !$0.opening }) { e.open(u); e.window?.makeKeyAndOrderFront(nil); return }
+        if let n = newWindow { n(u) } else { pending.append(u) }
+    }
+
+    /// Two soundtracks at once are rarely wanted: when one window plays, the others pause.
+    func playing(_ s: AppState) { for w in windows where w !== s && w.player.rate != 0 { w.player.pause() } }
+}
+
+/// One viewer window. The URL is the window's value, so SwiftUI brings an existing window forward rather than opening the same clip twice.
+struct ViewerWindow: View {
+    @Binding var url: URL?
+    // the window creates this state and owns it, so here StateObject is right
+    @StateObject private var state = AppState()
+    @Environment(\.openWindow) private var openWindow
+    var body: some View {
+        ContentView()
+            .environmentObject(state)
+            .environmentObject(state.playClock)
+            .environmentObject(state.slowClock)
+            .frame(minWidth: 900, minHeight: 600)
+            .navigationTitle(state.windowTitle)
+            .background(WindowReader { w in
+                state.window = w
+                // windows are not brought back at the next launch (a crash or a forced quit would otherwise reopen them all, empty)
+                w?.isRestorable = false
+            })
+            .focusedSceneObject(state)
+            .onAppear {
+                AppPrefs.shared.add(state)
+                // at most one empty window: a later empty one (New Window, or one brought back from before) closes and the earlier one comes forward
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    guard url == nil, state.videoURL == nil, !state.opening, AppPrefs.shared.pending.isEmpty else { return }
+                    let all = AppPrefs.shared.windows
+                    guard let me = all.firstIndex(where: { $0 === state }),
+                          let other = all[..<me].first(where: { $0.videoURL == nil && !$0.opening }) else { return }
+                    state.window?.close()
+                    other.window?.makeKeyAndOrderFront(nil)
+                }
+                if AppPrefs.shared.newWindow == nil { AppPrefs.shared.newWindow = { openWindow(value: $0) } }
+                NSApplication.shared.activate(ignoringOtherApps: true)
+                if let u = url { state.open(u) }
+                else if !AppPrefs.shared.pending.isEmpty {
+                    let p = AppPrefs.shared.pending; AppPrefs.shared.pending = []
+                    state.open(p[0]); p.dropFirst().forEach { openWindow(value: $0) }
+                } else if AppPrefs.shared.windows.count == 1,
+                          let p = CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) }) {
+                    // a video path given on the command line is opened at launch
+                    state.open(URL(fileURLWithPath: p))
+                }
+            }
+            .onChange(of: state.videoURL) { _, v in if let v, url != v { url = v } }
+            .onDisappear { state.close(); AppPrefs.shared.remove(state) }
+    }
+}
+
+/// Tells the state which NSWindow it is in, so that its key handling answers only for that window.
+struct WindowReader: NSViewRepresentable {
+    let found: (NSWindow?) -> Void
+    func makeNSView(context: Context) -> NSView { Probe(found) }
+    func updateNSView(_ v: NSView, context: Context) {}
+    final class Probe: NSView {
+        let found: (NSWindow?) -> Void
+        init(_ f: @escaping (NSWindow?) -> Void) { found = f; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { nil }
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); let w = window; DispatchQueue.main.async { self.found(w) } }
+    }
+}
+
+/// Files opened from the Finder or with `open`: each goes to its own window.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func application(_ app: NSApplication, open urls: [URL]) {
+        for u in urls where u.isFileURL { AppPrefs.shared.open(u) }
+    }
+}
+
+/// One recognition at a time: the speech and speaker models are loaded once and shared by all windows.
+actor RecognitionQueue {
+    static let shared = RecognitionQueue()
+    private var busy = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    var isBusy: Bool { busy }
+    func acquire() async {
+        if !busy { busy = true; return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+    func release() {
+        if waiting.isEmpty { busy = false } else { waiting.removeFirst().resume() }
+    }
+}
+

@@ -37,6 +37,15 @@ enum NativeWords {
     }
 
     static func recognise(video: URL, language: String, say: @escaping (String) -> Void) async throws -> [SpokenWord] {
+        // one at a time across windows: the models are shared, and two runs at once would only slow each other
+        let q = RecognitionQueue.shared
+        if await q.isBusy { say("Waiting for the transcript in another window") }
+        await q.acquire()
+        do { let r = try await recogniseNow(video: video, language: language, say: say); await q.release(); return r }
+        catch { await q.release(); throw error }
+    }
+
+    private static func recogniseNow(video: URL, language: String, say: @escaping (String) -> Void) async throws -> [SpokenWord] {
         say("Reading the sound")
         let audio = try await extractAudio(from: video)
         defer { try? FileManager.default.removeItem(at: audio) }

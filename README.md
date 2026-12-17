@@ -13,6 +13,7 @@ Status: an early version, used by a few people. Expect faults. The iPad app is n
 ## What it does
 
 - Plays a video with the transcript beside it. The current line is marked, and a click on a line plays from it.
+- Opens each clip in its own window, so you can have several clips open side by side. Opening a clip that is already open brings its window forward, and when one window plays, the others pause.
 - Shows stills in the margin, timelines of talk and conduct, subtitles, zoom, loops, and in and out marks.
 - Moves through the video with J, K and L as in video editors. This can be turned off in Settings, which gives L back to looping.
 - Edits a line in place: double-click it, change the text, and save. The change goes into the transcript file.
