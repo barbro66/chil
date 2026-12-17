@@ -158,7 +158,7 @@ struct ContentView: View {
         GeometryReader { g in
             // the video side takes the chosen share of the window, as far as both sides keep a usable width
             let W = g.size.width
-            let left = min(max(440, W * s.split), max(440, W - 430))
+            let left = min(max(480, W * s.split), max(480, W - 430))
             if !s.showTranscript {
                 // the transcript is switched off: the video side has the window, with the picture kept low enough to leave the timelines in view
                 LeftPane(maxVideo: max(240, g.size.height - 330)).frame(width: W)
@@ -179,7 +179,7 @@ struct ContentView: View {
                 .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { v in
                         if dragFrom == nil { dragFrom = left }
-                        s.split = Double(min(max(440, (dragFrom ?? left) + v.translation.width), max(440, W - 430)) / max(1, W))
+                        s.split = Double(min(max(480, (dragFrom ?? left) + v.translation.width), max(480, W - 430)) / max(1, W))
                     }
                     .onEnded { _ in dragFrom = nil })
                 .simultaneousGesture(TapGesture(count: 2).onEnded { s.split = 0.4 })
@@ -256,26 +256,30 @@ struct KeyRow: View {
 struct Controls: View {
     @EnvironmentObject var s: AppState
     @ViewBuilder var transport: some View {
-        Button("−5") { s.step(-5) }.buttonStyle(Pill(width: 28)).help("Back 5 seconds (Shift+Left)")
-        Button("−1") { s.step(-1) }.buttonStyle(Pill(width: 28)).help("Back 1 second (Left)")
+        Button("−5") { s.step(-5) }.buttonStyle(Pill(width: 26)).help("Back 5 seconds (Shift+Left)")
+        Button("−1") { s.step(-1) }.buttonStyle(Pill(width: 26)).help("Back 1 second (Left)")
         Button { s.back() } label: { Image(systemName: "backward.end.fill").font(.system(size: 11)) }.buttonStyle(Pill(square: true)).help("Back to the start of the marked section, or without one to where play started (B)")
         Button { s.toggle() } label: {
             Image(systemName: s.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 15)).foregroundStyle(Th.fg)
-                .frame(width: 36, height: 30).background(RoundedRectangle(cornerRadius: 7).fill(Th.bg))
-                .overlay(RoundedRectangle(cornerRadius: 7).stroke(Th.rule, lineWidth: 1)).contentShape(Rectangle())
-        }.buttonStyle(.plain).padding(.horizontal, 2).help("Play or pause (Space)")
+                .frame(width: 32, height: 28).background(RoundedRectangle(cornerRadius: 6).fill(Th.bg))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Th.rule, lineWidth: 1)).contentShape(Rectangle())
+        }.buttonStyle(.plain).help("Play or pause (Space)")
         Button { s.loopPart() } label: { Image(systemName: "repeat").font(.system(size: 12, weight: .semibold)) }
             .buttonStyle(Pill(square: true, on: s.loop == .part)).help("Loop the marked section, or without one from where play started to here (\(s.loopKey))")
-        Button("+1") { s.step(1) }.buttonStyle(Pill(width: 28)).help("Forward 1 second (Right)")
-        Button("+5") { s.step(5) }.buttonStyle(Pill(width: 28)).help("Forward 5 seconds (Shift+Right)")
+        Button("+1") { s.step(1) }.buttonStyle(Pill(width: 26)).help("Forward 1 second (Right)")
+        Button("+5") { s.step(5) }.buttonStyle(Pill(width: 26)).help("Forward 5 seconds (Shift+Right)")
     }
     @ViewBuilder var options: some View {
         Button { s.setMuted(!s.muted) } label: { Image(systemName: s.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.system(size: 12)) }
             .buttonStyle(Pill(square: true)).help("Sound on or off (M)")
-        Picker("", selection: Binding(get: { s.rate }, set: { s.setRate($0) })) {
-            Text("0.25x").tag(Float(0.25)); Text("0.5x").tag(Float(0.5)); Text("1x").tag(Float(1))
-        }.labelsHidden().frame(width: 60).help("Playback speed")
-        // a small menu button: its label is short and never cut off; the menu itself names each choice in full
+        // speed and loop are small menu buttons, so that the controls stay on one line; each menu names its choices in full
+        Menu {
+            Picker("Speed", selection: Binding(get: { s.rate }, set: { s.setRate($0) })) {
+                Text("0.25x").tag(Float(0.25)); Text("0.5x").tag(Float(0.5)); Text("1x").tag(Float(1))
+            }.pickerStyle(.inline).labelsHidden()
+        } label: { Text(s.rate == 1 ? "1x" : s.rate == 0.5 ? "0.5x" : "0.25x") }
+        .menuStyle(.button).menuIndicator(.hidden).fixedSize()
+        .help("Playback speed")
         Menu {
             Picker("Loop", selection: Binding(get: { s.loop }, set: { v in
                 if v == .part { s.loopPart() } else { s.loop = v; s.loopWindow = nil; s.setLoopWindow(at: s.time) }
@@ -285,7 +289,7 @@ struct Controls: View {
         } label: {
             Text(s.loop.short)
         }
-        .menuStyle(.button).fixedSize()
+        .menuStyle(.button).menuIndicator(.hidden).fixedSize()
         .help("Play a small part again and again: the line, or the last 1, 2 or 5 seconds")
     }
     var time: some View { ClockLabel() }
@@ -293,7 +297,7 @@ struct Controls: View {
         // one row where it fits, two where the side is narrow
         // one line; two only where the side is too narrow for it (the play position is in the row above)
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 3) { transport; Divider().frame(height: 18).padding(.horizontal, 2); options; Divider().frame(height: 18).padding(.horizontal, 2); MarkButtons(); Spacer(minLength: 0) }
+            HStack(spacing: 3) { transport; Spacer().frame(width: 8); options; Spacer().frame(width: 8); MarkButtons(); Spacer(minLength: 0) }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 4) { transport; Spacer(minLength: 0) }
                 HStack(spacing: 4) { options; MarkButtons(); Spacer(minLength: 0) }

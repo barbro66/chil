@@ -48,7 +48,7 @@ struct Pill: ButtonStyle {
             .font(Th.ui(12.5))
             .lineLimit(1).fixedSize()
             .foregroundStyle(on ? Th.acc : Th.fg)
-            .frame(width: square ? 30 : width, height: 28)
+            .frame(width: square ? 26 : width, height: 28)
             .padding(.horizontal, square || width != nil ? 0 : 8)
             .background(RoundedRectangle(cornerRadius: 6).fill(on ? Th.cur : (configuration.isPressed ? Th.rule : Th.bg)))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(on ? Th.acc.opacity(0.6) : Th.rule, lineWidth: 1))
