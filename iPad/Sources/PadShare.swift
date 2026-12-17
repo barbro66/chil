@@ -119,10 +119,6 @@ extension PadState {
                 file += ["", PadState.commentsHeading, entry]
             }
             return save()
-        case "rename":
-            guard let old = b["old"] as? String, let new = b["new"] as? String else { return (400, ["error": "Bad request."]) }
-            if let problem = renameSpeaker(old, to: new) { return (400, ["error": problem]) }
-            return (200, ["ok": true])
         default:
             return (404, ["error": "Unknown request."])
         }

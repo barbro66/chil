@@ -5,7 +5,7 @@ import Network
 import SystemConfiguration
 
 /// A small web server inside Chil for a shared data session. People on the same network open a link in a browser:
-/// they watch the clip beside the transcript, edit lines, comment and rename speakers. Every change goes straight into
+/// they watch the clip beside the transcript, edit lines and comment. Every change goes straight into
 /// the transcript file, and every change to the file (from a browser or from Chil) reaches all browsers at once.
 /// The recording stays on this Mac. The link carries a random key; without it the server answers nothing.
 final class SessionServer {
@@ -248,7 +248,7 @@ extension AppState {
         guard let video = videoURL, sidecarURL != nil, !transcript.lines.isEmpty else { return }
         let a = NSAlert()
         a.messageText = "Share this clip with people on your network?"
-        a.informativeText = "Chil gives you a link. Anyone on the same network who has the link can watch the video with its sound, read the transcript, edit lines, comment and rename speakers in a web browser. Every change goes straight into the transcript file. The recording stays on this Mac; sharing stops when you press Stop or quit Chil.\n\nFor people elsewhere, both sides need a VPN such as Tailscale.\n\nCheck that the consent given for this recording allows others to see it."
+        a.informativeText = "Chil gives you a link. Anyone on the same network who has the link can watch the video with its sound, read the transcript, edit lines and comment in a web browser. Every change goes straight into the transcript file. The recording stays on this Mac; sharing stops when you press Stop or quit Chil.\n\nFor people elsewhere, both sides need a VPN such as Tailscale.\n\nCheck that the consent given for this recording allows others to see it."
         a.addButton(withTitle: "Share"); a.addButton(withTitle: "Cancel")
         guard a.runModal() == .alertFirstButtonReturn else { return }
         guard let tools = toolsURL, let page = try? Data(contentsOf: tools.appendingPathComponent("localviewer.html")) else { message = "The sharing page is missing from the app."; return }
@@ -395,10 +395,6 @@ extension AppState {
                 file += ["", AppState.commentsHeading, entry]
             }
             return save()
-        case "rename":
-            guard let old = b["old"] as? String, let new = b["new"] as? String else { return (400, ["error": "Bad request."]) }
-            if let problem = renameSpeaker(old, to: new) { return (400, ["error": problem]) }
-            return (200, ["ok": true])
         default:
             return (404, ["error": "Unknown request."])
         }

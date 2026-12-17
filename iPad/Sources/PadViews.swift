@@ -528,7 +528,7 @@ struct ShareSheet: View {
             Form {
                 if s.server == nil && !s.sharePreparing {
                     Section {
-                        Text("Chil gives you a link. Anyone on the same network who has it can watch the video with its sound, read the transcript, edit lines, comment and rename speakers in a web browser. Every change goes straight into the transcript file.")
+                        Text("Chil gives you a link. Anyone on the same network who has it can watch the video with its sound, read the transcript, edit lines and comment in a web browser. Every change goes straight into the transcript file.")
                         Text("The recording stays on this iPad. Keep Chil open and in front while you share: the iPad stays awake until you stop.")
                         Text("Check that the consent given for this recording allows others to see it.").foregroundStyle(Th.acc)
                     }

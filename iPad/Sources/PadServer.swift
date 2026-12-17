@@ -5,7 +5,7 @@ import UIKit
 struct WordsError: LocalizedError { let text: String; init(_ t: String) { text = t }; var errorDescription: String? { text } }
 
 /// A small web server inside Chil for a shared data session, as on the Mac: people on the same network open a link,
-/// watch the clip beside the transcript, edit lines, comment and rename speakers, and every change goes into the
+/// watch the clip beside the transcript, edit lines and comment, and every change goes into the
 /// transcript file. The recording stays on this iPad, which has to stay awake with Chil open.
 final class PadServer {
     let token: String
