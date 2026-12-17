@@ -45,7 +45,8 @@ struct TranscriptViewerApp: App {
             CommandGroup(replacing: .printItem) {
                 Button("Print Transcript…") { state.askExport = true }.keyboardShortcut("p").disabled(state.transcript.lines.isEmpty)
                 Button("Export Web Viewer…") { state.exportWeb() }.disabled(state.transcript.lines.isEmpty || state.trimBusy)
-                Button("Share Session…") { state.shareSession() }.keyboardShortcut("s", modifiers: [.command, .option]).disabled(state.transcript.lines.isEmpty || state.trimBusy || state.sidecarURL == nil)
+                Button(state.server != nil ? "Sharing Session…" : "Share Session…") { state.startSharing() }.keyboardShortcut("s", modifiers: [.command, .option]).disabled(state.transcript.lines.isEmpty || state.sidecarURL == nil)
+                Button("Share as Claude Page…") { state.shareSession() }.disabled(state.transcript.lines.isEmpty || state.trimBusy || state.sidecarURL == nil)
                 Button("Export Transcript as PDF…") { state.askExport = true }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(state.transcript.lines.isEmpty)
             }
             CommandGroup(after: .toolbar) {

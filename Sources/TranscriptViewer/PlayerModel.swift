@@ -59,6 +59,14 @@ final class AppState: ObservableObject {
     var waveTask: Task<Void, Never>?
     @Published var showWave: Bool = (UserDefaults.standard.object(forKey: "showWave") as? Bool) ?? true { didSet { UserDefaults.standard.set(showWave, forKey: "showWave") } }
     @Published var askRename = false
+    // sharing on the local network (LocalShare.swift)
+    var server: SessionServer?
+    var shareStills: [Int: String] = [:]
+    @Published var shareLinks: [String] = []
+    @Published var shareViewers = 0
+    @Published var askShare = false
+    @Published var sharePreparing = false
+    @Published var shareError: String? = nil
     @Published var filmVersion = 0            // goes up when a new picture for the thumbnail timeline is ready
     let film = FilmCache()
     /// Off: the transcript side is hidden and the video side has the whole window (View > Transcript).
@@ -291,6 +299,7 @@ final class AppState: ObservableObject {
             message = "No transcript file found. Expected \(side.lastPathComponent) beside the video."
         }
         current = transcript.index(at: time)
+        server?.changed()
     }
 
     func reloadTranscript() { if let s = sidecarURL { loadSidecar(s) } }

@@ -190,6 +190,7 @@ struct ContentView: View {
         .sheet(isPresented: $s.askRegenerate) { GenerateSheet(replacing: true).environmentObject(s) }
         .sheet(isPresented: $s.askExport) { ExportSheet().environmentObject(s) }
         .sheet(isPresented: $s.askRename) { RenameSheet().environmentObject(s) }
+        .sheet(isPresented: $s.askShare) { ShareSheet().environmentObject(s) }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             guard let p = providers.first else { return false }
             _ = p.loadObject(ofClass: URL.self) { url, _ in
@@ -270,9 +271,9 @@ struct Controls: View {
         })) {
             ForEach(LoopMode.allCases.filter { $0 != .part || s.loop == .part }) { Text($0.rawValue).tag($0) }
         }.labelsHidden().frame(width: 100).help("Play a small part again and again")
-        Button { s.shareSession() } label: { Image(systemName: "person.2.fill").font(.system(size: 11)) }
-            .buttonStyle(Pill(square: true)).disabled(s.transcript.lines.isEmpty || s.trimBusy || s.sidecarURL == nil)
-            .help("Share Session: make a Claude page where colleagues watch, comment and edit together (Option-Command-S)")
+        Button { s.startSharing() } label: { Image(systemName: "person.2.fill").font(.system(size: 11)).foregroundStyle(s.server != nil ? Th.acc : Th.fg) }
+            .buttonStyle(Pill(square: true)).disabled(s.transcript.lines.isEmpty || s.sidecarURL == nil)
+            .help(s.server != nil ? "Sharing: \(s.shareViewers) open. Click for the link or to stop." : "Share Session: colleagues on your network watch, comment and edit in a browser (Option-Command-S)")
     }
     var time: some View { ClockLabel() }
     var body: some View {
