@@ -46,7 +46,7 @@ struct ViewerWindow: View {
             .environmentObject(state)
             .environmentObject(state.playClock)
             .environmentObject(state.slowClock)
-            .frame(minWidth: 900, minHeight: 600)
+            .frame(minWidth: 960, minHeight: 640)
             .navigationTitle(state.windowTitle)
             .background(WindowReader { w in
                 state.window = w

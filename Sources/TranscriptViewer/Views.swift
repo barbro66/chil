@@ -155,10 +155,15 @@ struct ContentView: View {
     @EnvironmentObject var s: AppState
     @State private var dragFrom: CGFloat? = nil
     var body: some View {
+        Group {
+        if s.videoURL == nil {
+            // nothing open yet: the start screen, not an empty viewer
+            StartView()
+        } else {
         GeometryReader { g in
             // the video side takes the chosen share of the window, as far as both sides keep a usable width
             let W = g.size.width
-            let left = min(max(380, W * s.split), max(380, W - 430))
+            let left = min(max(440, W * s.split), max(440, W - 430))
             if !s.showTranscript {
                 // the transcript is switched off: the video side has the window, with the picture kept low enough to leave the timelines in view
                 LeftPane(maxVideo: max(240, g.size.height - 330)).frame(width: W)
@@ -178,13 +183,15 @@ struct ContentView: View {
                 .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { v in
                         if dragFrom == nil { dragFrom = left }
-                        s.split = Double(min(max(380, (dragFrom ?? left) + v.translation.width), max(380, W - 430)) / max(1, W))
+                        s.split = Double(min(max(440, (dragFrom ?? left) + v.translation.width), max(440, W - 430)) / max(1, W))
                     }
                     .onEnded { _ in dragFrom = nil })
                 .simultaneousGesture(TapGesture(count: 2).onEnded { s.split = 0.4 })
                 TranscriptPane().frame(maxWidth: .infinity)
             }
             }
+        }
+        }
         }
         .background(Th.bg)
         .sheet(isPresented: $s.askGenerate) { GenerateSheet(replacing: false).environmentObject(s) }
@@ -221,7 +228,7 @@ struct LeftPane: View {
                 Text("The dotted line marks where play last started. Keys: Space plays, arrows move 1 s (with Shift 5 s), comma and full stop move one frame, C turns the subtitles on or off, B goes back to the start point, \(s.loopKey) loops from there to here, V switches between a standard and a large video; drag the line between video and transcript for any size. I and O mark the start and end of a section; marking the same place twice, or X, clears them. With a section marked, Back goes to its start and the loop button (\(s.loopKey)) repeats it; Play always plays from where you are. Trim saves the section as its own video and transcript. While the video plays, Left is Back and Right goes to the end of the section. M turns the sound off or on.\(s.jklKeys ? " J plays backwards, K pauses and L plays forwards; J or L again goes faster." : "") The sound row shows the level, with the length of each pause of 0.2 s or more. Drag either timeline to scrub. Click a transcript line or a still to move the video there. Hover over a still to enlarge it; double-click one to zoom the video on that detail. Drag the zoomed video to move around it.")
                     .font(Th.ui(12.5)).foregroundStyle(Th.mut).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             }
-            .padding(.horizontal, 16).padding(.vertical, 14)
+            .padding(.horizontal, 20).padding(.vertical, 18)
         }
         .scrollIndicators(.never)       // the side still scrolls when the window is short, without a scroll bar
         .background(Th.panel)
@@ -284,6 +291,12 @@ struct Controls: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) { transport; Spacer(minLength: 6); time }
                 HStack(spacing: 5) { options; MarkButtons(); Spacer(minLength: 0) }
+            }
+            // narrower still: nothing may run past the edge of the side
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 4) { transport; Spacer(minLength: 0) }
+                HStack(spacing: 5) { options; Spacer(minLength: 4); time }
+                HStack(spacing: 5) { MarkButtons(); Spacer(minLength: 0) }
             }
         }
     }
