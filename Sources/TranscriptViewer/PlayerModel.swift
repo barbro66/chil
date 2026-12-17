@@ -6,6 +6,10 @@ import Combine
 enum LoopMode: String, CaseIterable, Identifiable {
     case off = "no loop", line = "loop line", s1 = "loop 1 s", s2 = "loop 2 s", s5 = "loop 5 s", part = "loop part"
     var id: String { rawValue }
+    /// The label on the loop button: short, so that the controls stay on one line.
+    var short: String {
+        switch self { case .off: "No loop"; case .line: "Line"; case .s1: "1 s"; case .s2: "2 s"; case .s5: "5 s"; case .part: "Part" }
+    }
 }
 
 class Clock: ObservableObject { @Published var time: Double = 0 }

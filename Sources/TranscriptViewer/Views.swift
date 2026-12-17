@@ -275,11 +275,18 @@ struct Controls: View {
         Picker("", selection: Binding(get: { s.rate }, set: { s.setRate($0) })) {
             Text("0.25x").tag(Float(0.25)); Text("0.5x").tag(Float(0.5)); Text("1x").tag(Float(1))
         }.labelsHidden().frame(width: 60).help("Playback speed")
-        Picker("", selection: Binding(get: { s.loop }, set: { v in
-            if v == .part { s.loopPart() } else { s.loop = v; s.loopWindow = nil; s.setLoopWindow(at: s.time) }
-        })) {
-            ForEach(LoopMode.allCases.filter { $0 != .part || s.loop == .part }) { Text($0.rawValue).tag($0) }
-        }.labelsHidden().frame(width: 90).help("Play a small part again and again: the line, or the last 1, 2 or 5 seconds")
+        // a small menu button: its label is short and never cut off; the menu itself names each choice in full
+        Menu {
+            Picker("Loop", selection: Binding(get: { s.loop }, set: { v in
+                if v == .part { s.loopPart() } else { s.loop = v; s.loopWindow = nil; s.setLoopWindow(at: s.time) }
+            })) {
+                ForEach(LoopMode.allCases.filter { $0 != .part || s.loop == .part }) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.inline).labelsHidden()
+        } label: {
+            Text(s.loop.short)
+        }
+        .menuStyle(.button).fixedSize()
+        .help("Play a small part again and again: the line, or the last 1, 2 or 5 seconds")
     }
     var time: some View { ClockLabel() }
     var body: some View {
