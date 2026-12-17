@@ -13,6 +13,14 @@ struct ChilPadApp: App {
             .environmentObject(s)
             .tint(Th.acc)
         }
+        .commands {
+            // in the iPad's menu bar (swipe down from the top, or hold Command with a keyboard)
+            CommandGroup(replacing: .printItem) {
+                Button("Export Transcript as PDF…") { s.showExport = true }
+                    .keyboardShortcut("p", modifiers: [.command])
+                    .disabled(s.videoURL == nil || s.transcript.lines.isEmpty)
+            }
+        }
     }
 }
 
@@ -93,7 +101,6 @@ struct ViewerView: View {
                     } label: { Label("Video Size", systemImage: "rectangle.split.2x1") }
                     Toggle(isOn: $s.showMondada) { Text("Mondada") }.toggleStyle(.button)
                     Toggle(isOn: $s.showStills) { Text("Stills") }.toggleStyle(.button)
-                    Button { s.showExport = true } label: { Label("Export PDF", systemImage: "doc.richtext") }.disabled(s.transcript.lines.isEmpty)
                     Button { s.showShare = true } label: { Label("Share", systemImage: "person.2.fill").foregroundStyle(s.server != nil ? Th.acc : Th.fg) }
                         .disabled(s.transcript.lines.isEmpty)
                 }
