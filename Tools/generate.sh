@@ -71,15 +71,23 @@ if [ "$PROVIDER" = openai ] && [ "${TV_SEND_SOUND:-}" = 1 ]; then
   mkdir -p "$WORK.sound" && "$APPBIN" --sound "$VIDEO" "$WORK.sound/sound.m4a" >/dev/null 2>&1 && export TV_SOUND="$WORK.sound/sound.m4a"
 fi
 
+# the analyst's advice, if any, goes after the standing instructions
+PROMPT="$WORK/prompt.md"
+cp "$TOOLS/prompt.md" "$PROMPT"
+if [ -n "${TV_ADVICE:-}" ]; then
+  printf '\n\n## Advice from the analyst for this clip\n\nThe person who asked for this transcript gives the advice below. Follow it: it can name the participants, say what to attend to, and give terms to use. It does not change the rules above: describe only what you have seen in a frame, and keep the conventions.\n\n%s\n' "$TV_ADVICE" >> "$PROMPT"
+  printf '%s\n' "$TV_ADVICE" > "$WORK/advice.txt"
+fi
+
 step 2 "The words are shown. $WHO now studies the frames and adds speakers, conduct and stills (the long step)"
 cd "$WORK" || fail "work folder"
 ask() {
   if [ "$PROVIDER" = cli ]; then
-    claude -p "$(cat "$TOOLS/prompt.md")" --model "$1" --no-session-persistence --permission-mode acceptEdits \
+    claude -p "$(cat "$PROMPT")" --model "$1" --no-session-persistence --permission-mode acceptEdits \
       --allowedTools "Read" "Write" "Edit" "Glob" "Grep" "Bash(./gen)" "Bash(./gen:*)" "Bash(./closeup:*)" "Bash(./frames:*)" "Bash(ls:*)" \
       > "$WORK/claude.log" 2>&1
   else
-    TV_VIDEO="$VIDEO" "$PY" -u "$TOOLS/agent.py" "$WORK" "$TOOLS/prompt.md" "$PROVIDER" "$1" 2>&1 | tee "$WORK/claude.log"
+    TV_VIDEO="$VIDEO" "$PY" -u "$TOOLS/agent.py" "$WORK" "$PROMPT" "$PROVIDER" "$1" 2>&1 | tee "$WORK/claude.log"
   fi
 }
 ask "$MODEL"

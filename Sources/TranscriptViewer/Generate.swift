@@ -25,6 +25,8 @@ extension AppState {
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
         p.arguments = [tools.appendingPathComponent("generate.sh").path, video.path, side.path, genMondada ? "mondada" : "talk"]
         var env = makerEnvironment(); env["TV_LANGUAGE"] = genLanguage
+        let advice = genAdvice.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !advice.isEmpty { env["TV_ADVICE"] = String(advice.prefix(4000)) }
         if maker == .openai, UserDefaults.standard.bool(forKey: "sendSound") { env["TV_SEND_SOUND"] = "1" }
         if let exe = Bundle.main.executablePath { env["TV_APPBIN"] = exe }
         genNeedsPython = false
@@ -176,6 +178,19 @@ struct GenerateChoice: View {
             Picker("Language of the talk", selection: Binding(get: { s.genLanguage }, set: { s.genLanguage = $0 })) {
                 ForEach(NativeWords.languages, id: \.id) { Text($0.name).tag($0.id) }
             }.font(Th.ui(13)).frame(maxWidth: 300, alignment: .leading)
+            if s.genMondada {
+                Text("Advice for the Mondada transcript (optional)").font(Th.ui(13)).foregroundStyle(Th.fg).padding(.top, 4)
+                TextEditor(text: $s.genAdvice)
+                    .font(Th.ui(13)).frame(height: 76)
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Th.rule))
+                    .overlay(alignment: .topLeading) {
+                        if s.genAdvice.isEmpty {
+                            Text("For example: the woman in blue is GUI, the man filming is COM. Follow her gaze and hands closely. Leave out the people at the next table.")
+                                .font(Th.ui(13)).foregroundStyle(Th.mut).padding(.horizontal, 5).padding(.vertical, 1).allowsHitTesting(false)
+                        }
+                    }
+                Text("Kept for this clip. It goes to \(s.maker.who) with the request.").font(Th.ui(12)).foregroundStyle(Th.mut)
+            }
             if s.genMondada, let why = s.makerProblem {
                 Text(why).font(Th.ui(13)).foregroundStyle(Th.fg).fixedSize(horizontal: false, vertical: true)
             }
@@ -200,6 +215,6 @@ struct GenerateSheet: View {
                 Button(replacing ? "Generate" : "OK") { dismiss(); s.generate() }.keyboardShortcut(.defaultAction)
             }
         }
-        .padding(20).frame(width: 460)
+        .padding(20).frame(width: 520)
     }
 }

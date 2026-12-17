@@ -118,6 +118,8 @@ final class AppState: ObservableObject {
     var genCancelled = false
     @Published var genSteps = 4
     @Published var genNeedsPython = false     // the layout step found no Python 3: offer Apple's developer tools
+    /// Advice to guide the Mondada transcript of this clip (who is who, what to look at, terms to use); kept for each video.
+    @Published var genAdvice: String = "" { didSet { if let v = videoURL?.path { var a = UserDefaults.standard.dictionary(forKey: "genAdvice") as? [String: String] ?? [:]; a[v] = genAdvice.isEmpty ? nil : genAdvice; UserDefaults.standard.set(a, forKey: "genAdvice") } } }
     @Published var genMondada: Bool = (UserDefaults.standard.object(forKey: "genMondada") as? Bool) ?? true { didSet { UserDefaults.standard.set(genMondada, forKey: "genMondada") } }   // off: the talk only
     @Published var genDraftShown = false      // the words alone are on screen; the rest is still being made
     private var keyMonitor: Any?
@@ -270,6 +272,7 @@ final class AppState: ObservableObject {
                 return
             }
             self.videoURL = url
+            self.genAdvice = (UserDefaults.standard.dictionary(forKey: "genAdvice") as? [String: String])?[url.path] ?? ""
             self.duration = dur
             self.videoSize = size
             self.player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
