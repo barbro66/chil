@@ -28,7 +28,16 @@ final class AppPrefs: ObservableObject {
         if let w = windows.first(where: { $0.videoURL?.standardizedFileURL == u }) { w.window?.makeKeyAndOrderFront(nil); return }
         if let h = here, h.videoURL == nil { h.open(u); return }
         if let e = windows.first(where: { $0.videoURL == nil && !$0.opening }) { e.open(u); e.window?.makeKeyAndOrderFront(nil); return }
-        if let n = newWindow { n(u) } else { pending.append(u) }
+        if let n = newWindow { n(u); return }
+        // no viewer window has appeared yet (the app was started by opening this file): ask for one through File > New Window;
+        // it takes the pending clip as it appears
+        pending.append(u)
+        DispatchQueue.main.async {
+            guard self.windows.isEmpty, !self.pending.isEmpty else { return }
+            for top in NSApp.mainMenu?.items ?? [] {
+                if let m = top.submenu, let i = m.items.firstIndex(where: { $0.title == "New Window" }) { m.performActionForItem(at: i); return }
+            }
+        }
     }
 
     /// Two soundtracks at once are rarely wanted: when one window plays, the others pause.
@@ -41,6 +50,7 @@ struct ViewerWindow: View {
     // the window creates this state and owns it, so here StateObject is right
     @StateObject private var state = AppState()
     @Environment(\.openWindow) private var openWindow
+    @State private var showKeys = false
     var body: some View {
         ContentView()
             .environmentObject(state)
@@ -48,6 +58,7 @@ struct ViewerWindow: View {
             .environmentObject(state.slowClock)
             .frame(minWidth: 960, minHeight: 640)
             .navigationTitle(state.windowTitle)
+            .toolbar { if state.videoURL != nil { ViewerToolbar(s: state, showKeys: $showKeys) } }
             .background(WindowReader { w in
                 state.window = w
                 // windows are not brought back at the next launch (a crash or a forced quit would otherwise reopen them all, empty)
