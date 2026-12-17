@@ -33,10 +33,11 @@ The `iPad` folder holds a separate, smaller app for the iPad. It shares the Mac 
 - Plays a clip beside its transcript, with stills, the whole-recording bar, the detailed timeline with the waveform and pause lengths, subtitles, zoom (pinch, or the buttons on the video) and the Mac's controls: back, loop and the loop modes, mute and speed.
 - The divider between video and transcript can be dragged, and the Video Size menu has standard, large and video-only sizes.
 - Double-tap a line to edit it; the change goes into the transcript file.
+- Exports the transcript as a PDF with its stills, with a preview, to share, print or save beside the clip.
 - Shares the session with people on the same network, as the Mac app does.
 - With a keyboard, the Mac's keys work: Space, the arrows, J, K and L, Shift-L to loop, and the rest.
 
-It cannot yet make transcripts, print, export or trim: use the Mac app for those. There is no download for it: build it with Xcode and your own Apple developer team (see Build).
+It cannot yet make transcripts, export a web viewer or trim: use the Mac app for those. There is no download for it: build it with Xcode and your own Apple developer team (see Build).
 
 ## Install
 

@@ -54,6 +54,7 @@ final class PadClock: ObservableObject { @Published var t: Double = 0 }
     @Published var sharePreparing = false
     @Published var shareError: String? = nil
     @Published var showShare = false
+    @Published var showExport = false
 
     private var timeObs: Any?
     private var stamp: Date?

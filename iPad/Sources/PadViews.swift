@@ -93,12 +93,14 @@ struct ViewerView: View {
                     } label: { Label("Video Size", systemImage: "rectangle.split.2x1") }
                     Toggle(isOn: $s.showMondada) { Text("Mondada") }.toggleStyle(.button)
                     Toggle(isOn: $s.showStills) { Text("Stills") }.toggleStyle(.button)
+                    Button { s.showExport = true } label: { Label("Export PDF", systemImage: "doc.richtext") }.disabled(s.transcript.lines.isEmpty)
                     Button { s.showShare = true } label: { Label("Share", systemImage: "person.2.fill").foregroundStyle(s.server != nil ? Th.acc : Th.fg) }
                         .disabled(s.transcript.lines.isEmpty)
                 }
             }
             .sheet(isPresented: Binding(get: { s.editing != nil }, set: { if !$0 { s.editing = nil } })) { EditSheet() }
             .sheet(isPresented: $s.showShare) { ShareSheet() }
+            .fullScreenCover(isPresented: $s.showExport) { ExportSheet() }
             .background(KeyCommands())
         }
     }
