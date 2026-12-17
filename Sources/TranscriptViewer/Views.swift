@@ -189,6 +189,7 @@ struct ContentView: View {
         .sheet(isPresented: $s.askGenerate) { GenerateSheet(replacing: false).environmentObject(s) }
         .sheet(isPresented: $s.askRegenerate) { GenerateSheet(replacing: true).environmentObject(s) }
         .sheet(isPresented: $s.askExport) { ExportSheet().environmentObject(s) }
+        .sheet(isPresented: $s.askRename) { RenameSheet().environmentObject(s) }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             guard let p = providers.first else { return false }
             _ = p.loadObject(ofClass: URL.self) { url, _ in
@@ -212,10 +213,10 @@ struct LeftPane: View {
                 if let m = s.message { Text(m).font(Th.ui(13)).foregroundStyle(Th.mut).padding(.bottom, 8) }
                 if let m = s.trimMessage { Text(m).font(Th.ui(13)).foregroundStyle(Th.mut).padding(.bottom, 8) }
                 if !s.visibleTracks.isEmpty {
-                    Timeline().frame(height: 30 + Timeline.filmHeight(s) + CGFloat(s.visibleTracks.count) * 24)
+                    Timeline().frame(height: 30 + Timeline.filmHeight(s) + Timeline.waveHeight(s) + CGFloat(s.visibleTracks.count) * 24)
                     NowPanel().padding(.top, 8)
                 }
-                Text("The dotted line marks where play last started. Keys: Space plays, arrows move 1 s (with Shift 5 s), comma and full stop move one frame, C turns the subtitles on or off, B goes back to the start point, \(s.loopKey) loops from there to here, V switches between a standard and a large video; drag the line between video and transcript for any size. I and O mark the start and end of a section; marking the same place twice, or X, clears them. With a section marked, Back goes to its start and the loop button (\(s.loopKey)) repeats it; Play always plays from where you are. Trim saves the section as its own video and transcript. While the video plays, Left is Back and Right goes to the end of the section. M turns the sound off or on.\(s.jklKeys ? " J plays backwards, K pauses and L plays forwards; J or L again goes faster." : "") Drag either timeline to scrub. Click a transcript line or a still to move the video there. Hover over a still to enlarge it; double-click one to zoom the video on that detail. Drag the zoomed video to move around it.")
+                Text("The dotted line marks where play last started. Keys: Space plays, arrows move 1 s (with Shift 5 s), comma and full stop move one frame, C turns the subtitles on or off, B goes back to the start point, \(s.loopKey) loops from there to here, V switches between a standard and a large video; drag the line between video and transcript for any size. I and O mark the start and end of a section; marking the same place twice, or X, clears them. With a section marked, Back goes to its start and the loop button (\(s.loopKey)) repeats it; Play always plays from where you are. Trim saves the section as its own video and transcript. While the video plays, Left is Back and Right goes to the end of the section. M turns the sound off or on.\(s.jklKeys ? " J plays backwards, K pauses and L plays forwards; J or L again goes faster." : "") The sound row shows the level, with the length of each pause of 0.2 s or more. Drag either timeline to scrub. Click a transcript line or a still to move the video there. Hover over a still to enlarge it; double-click one to zoom the video on that detail. Drag the zoomed video to move around it.")
                     .font(Th.ui(12.5)).foregroundStyle(Th.mut).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             }
             .padding(.horizontal, 16).padding(.vertical, 14)
@@ -341,6 +342,7 @@ struct Timeline: View {
         guard s.showFilm, s.videoURL != nil else { return 0 }
         return min(56, (70 * s.videoSize.height / max(1, s.videoSize.width)).rounded())
     }
+    static func waveHeight(_ s: AppState) -> CGFloat { s.showWave && !s.wave.isEmpty ? 34 : 0 }
     func wantFilm() {
         guard s.showFilm else { return }
         let a = Int(s.time) - 6
@@ -376,9 +378,37 @@ struct Timeline: View {
                     sec += 1
                 }
             }
+            // the waveform, with the length of each pause written in it
+            let waveH = Timeline.waveHeight(s)
+            if waveH > 0 {
+                let y0 = rulerH + filmH, mid = y0 + waveH / 2
+                ctx.fill(Path(CGRect(x: 0, y: y0, width: size.width, height: waveH)), with: .color(Th.panel.opacity(0.5)))
+                let v = s.wave, per = Wave.perSecond
+                let a = max(0, Int((t0 * per).rounded(.down))), b = min(v.count, Int((t1 * per).rounded(.up)))
+                if b > a {
+                    var p = Path()
+                    let step = max(1, Int(per / Double(px)))      // about one value a point
+                    var i = a
+                    while i < b {
+                        var m: Float = 0
+                        for j in i..<min(b, i + step) { m = max(m, v[j]) }
+                        let h = max(0.5, CGFloat(m) * (waveH / 2 - 2))
+                        p.addRect(CGRect(x: x(Double(i) / per), y: mid - h, width: max(1, CGFloat(step) * px / CGFloat(per)), height: h * 2))
+                        i += step
+                    }
+                    ctx.fill(p, with: .color(Th.mut.opacity(0.55)))
+                }
+                for (pa, pb) in s.wavePauses where pb >= t0 && pa <= t1 {
+                    let r = CGRect(x: x(pa), y: y0 + 2, width: x(pb) - x(pa), height: waveH - 4)
+                    ctx.fill(Path(r), with: .color(Th.acc.opacity(0.08)))
+                    if r.width > 30 {
+                        ctx.draw(Text(String(format: "(%.1f)", pb - pa)).font(Th.mono(10.5)).foregroundColor(Th.mut), at: CGPoint(x: r.midX, y: mid), anchor: .center)
+                    }
+                }
+            }
             // rows
             for (k, tr) in s.visibleTracks.enumerated() {
-                let y = rulerH + filmH + CGFloat(k) * rowH
+                let y = rulerH + filmH + waveH + CGFloat(k) * rowH
                 ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)), with: .color(Th.rule))
                 for e in s.transcript.events where e.track == tr.id && e.t1 >= t0 && e.t0 <= t1 {
                     let r = CGRect(x: x(e.t0), y: y + 3, width: max(3, x(e.t1) - x(e.t0)), height: 18)
@@ -410,8 +440,12 @@ struct Timeline: View {
             var ps = Path(); ps.move(to: CGPoint(x: x(s.playStart), y: 0)); ps.addLine(to: CGPoint(x: x(s.playStart), y: size.height))
             ctx.stroke(ps, with: .color(Th.fg.opacity(0.75)), style: StrokeStyle(lineWidth: 2, dash: [2, 2]))
             // labels over the strip, then the playhead
+            if waveH > 0 {
+                ctx.fill(Path(CGRect(x: 0, y: rulerH + filmH, width: labW, height: waveH)), with: .color(Th.panel))
+                ctx.draw(Text("sound").font(Th.ui(11.5)).foregroundColor(Th.mut), at: CGPoint(x: 5, y: rulerH + filmH + waveH / 2), anchor: .leading)
+            }
             for (k, tr) in s.visibleTracks.enumerated() {
-                let y = rulerH + filmH + CGFloat(k) * rowH
+                let y = rulerH + filmH + waveH + CGFloat(k) * rowH
                 ctx.fill(Path(CGRect(x: 0, y: y + 1, width: labW, height: rowH - 1)), with: .color(Th.panel))
                 ctx.drawLayer { l in
                     l.clip(to: Path(CGRect(x: 0, y: y, width: labW - 2, height: rowH)))
@@ -419,6 +453,7 @@ struct Timeline: View {
                 }
             }
             ctx.fill(Path(CGRect(x: labW, y: rulerH + filmH, width: 1, height: size.height - rulerH - filmH)), with: .color(Th.rule))
+            if waveH > 0 { ctx.fill(Path(CGRect(x: 0, y: rulerH + filmH + waveH, width: size.width, height: 1)), with: .color(Th.rule)) }
             ctx.fill(Path(CGRect(x: head - 1, y: 0, width: 2, height: size.height)), with: .color(Th.acc))
         }
         .overlay(Rectangle().stroke(Th.rule, lineWidth: 1))

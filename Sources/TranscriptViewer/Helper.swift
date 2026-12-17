@@ -5,7 +5,7 @@ import AppKit
 /// contact sheets, close-ups. generate.sh runs the app's own program with one of these commands.
 enum Helper {
     static func start(_ a: [String]) -> Bool {
-        guard a.count > 1, ["--prep", "--closeup", "--strip", "--sound"].contains(a[1]) else { return false }
+        guard a.count > 1, ["--prep", "--closeup", "--strip", "--sound", "--rename", "--wave"].contains(a[1]) else { return false }
         setvbuf(stdout, nil, _IOLBF, 0)
         Task {
             do {
@@ -18,6 +18,17 @@ enum Helper {
                 case "--sound" where a.count >= 4:
                     let tmp = try await NativeWords.extractAudio(from: URL(fileURLWithPath: a[2])), out = URL(fileURLWithPath: a[3])
                     try? FileManager.default.removeItem(at: out); try FileManager.default.moveItem(at: tmp, to: out)
+                case "--rename" where a.count >= 5:     // FILE OLD NEW: prints the renamed file
+                    let lines = try String(contentsOfFile: a[2], encoding: .utf8).components(separatedBy: "\n")
+                    switch SpeakerRename.rename(lines, from: a[3], to: a[4]) {
+                    case .success(let out): print(out.joined(separator: "\n"))
+                    case .failure(let f): throw WordsError("rename: \(f)")
+                    }
+                case "--wave" where a.count >= 3:       // VIDEO: prints the number of levels and the pauses
+                    let v = await Wave.levels(video: URL(fileURLWithPath: a[2]))
+                    let ps = Wave.pauses(v)
+                    print("levels: \(v.count), pauses: \(ps.count)")
+                    for p in ps.prefix(12) { print(String(format: "%7.2f %7.2f  (%.1f)", p.0, p.1, p.1 - p.0)) }
                 default: throw WordsError("wrong arguments")
                 }
                 exit(0)

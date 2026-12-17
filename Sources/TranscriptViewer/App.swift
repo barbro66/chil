@@ -52,6 +52,7 @@ struct TranscriptViewerApp: App {
                 Toggle("Mondada Transcript", isOn: $state.showMondada).keyboardShortcut("m", modifiers: [.command, .shift])
                 Toggle("Translation", isOn: $state.showTranslation)
                 Toggle("Thumbnail Timeline", isOn: $state.showFilm)
+                Toggle("Waveform", isOn: $state.showWave)
                 Toggle("Stills", isOn: $state.showStills).keyboardShortcut("k", modifiers: [.command, .shift])
                 Toggle("Large Stills", isOn: $state.largeStills).disabled(!state.showStills)
                 Toggle("Subtitles", isOn: $state.subtitles)
@@ -65,6 +66,7 @@ struct TranscriptViewerApp: App {
             }
             CommandGroup(after: .pasteboard) {
                 Button("Copy Plain-Text Transcript") { state.copyTranscript() }.keyboardShortcut("c", modifiers: [.command, .shift])
+                Button("Rename Speaker…") { state.askRename = true }.disabled(state.transcript.speakers.isEmpty || state.sidecarURL == nil || state.genRunning)
                 Divider()
                 Button("Mark In") { state.markIn() }.disabled(state.videoURL == nil)
                 Button("Mark Out") { state.markOut() }.disabled(state.videoURL == nil)

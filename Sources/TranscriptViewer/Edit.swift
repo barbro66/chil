@@ -53,6 +53,50 @@ extension AppState {
     }
 }
 
+extension AppState {
+    /// Renames a speaker throughout the transcript file. Returns a message when it could not.
+    func renameSpeaker(_ old: String, to raw: String) -> String? {
+        let new = raw.trimmingCharacters(in: .whitespaces).uppercased()
+        guard !new.isEmpty, new.range(of: "^[A-Z0-9ÆØÅÄÖÜ]+$", options: .regularExpression) != nil else { return "Use letters and digits only, with no spaces." }
+        if new == old { return nil }
+        if transcript.speakers.contains(new) { return "\(new) is already a speaker in this transcript. Choose another name." }
+        guard let side = sidecarURL, let text = Transcript.read(side) else { return "The transcript file could not be read." }
+        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n")
+        switch SpeakerRename.rename(lines, from: old, to: new) {
+        case .failure(.notFound): return "\(old) was not found in the file."
+        case .failure(.tooLong(let n)): return "The columns of this transcript leave room for \(n) characters. Choose a shorter name."
+        case .success(let out):
+            do { try out.joined(separator: "\n").write(to: side, atomically: true, encoding: .utf8) } catch { return "The change could not be saved: \(error.localizedDescription)" }
+            let t = time; loadSidecar(side); current = transcript.index(at: t)
+            return nil
+        }
+    }
+}
+
+struct RenameSheet: View {
+    @EnvironmentObject var s: AppState
+    @Environment(\.dismiss) var dismiss
+    @State private var old = ""
+    @State private var new = ""
+    @State private var problem: String? = nil
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Rename a speaker").font(Th.ui(15, .semibold))
+            Text("The new name replaces the old one on every line of talk, on the rows of conduct, and in the headings and notes. The columns stay in place.")
+                .font(Th.ui(13)).foregroundStyle(Th.mut).fixedSize(horizontal: false, vertical: true)
+            Picker("Speaker", selection: $old) { ForEach(s.transcript.speakers, id: \.self) { Text($0).tag($0) } }.frame(maxWidth: 260)
+            TextField("New name, for example GUI", text: $new).frame(maxWidth: 260).onSubmit(go)
+            if let problem { Text(problem).font(Th.ui(13)).foregroundStyle(Th.acc).fixedSize(horizontal: false, vertical: true) }
+            HStack { Spacer(); Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction); Button("Rename", action: go).keyboardShortcut(.defaultAction).disabled(new.trimmingCharacters(in: .whitespaces).isEmpty) }
+        }
+        .padding(20).frame(width: 440)
+        .onAppear { if old.isEmpty { old = s.transcript.speakers.first ?? "" } }
+    }
+    func go() {
+        if let p = s.renameSpeaker(old, to: new) { problem = p } else { dismiss() }
+    }
+}
+
 /// A plain text editor with a fixed-width font, no wrapping and no automatic changes to quotes, dashes or spelling:
 /// in a transcript every character and every column counts. Command-Return saves, Escape cancels.
 struct RawEditor: NSViewRepresentable {

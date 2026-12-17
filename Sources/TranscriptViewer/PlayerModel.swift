@@ -54,6 +54,11 @@ final class AppState: ObservableObject {
     var editStart = 0
     @Published var jklKeys: Bool = UserDefaults.standard.object(forKey: "jklKeys") as? Bool ?? true { didSet { UserDefaults.standard.set(jklKeys, forKey: "jklKeys") } }
     var loopKey: String { jklKeys ? "Shift+L" : "L" }
+    @Published var wave: [Float] = []          // the sound level, 100 values a second, for the waveform
+    var wavePauses: [(Double, Double)] = []    // quiet stretches of 0.2 s or more, labelled with their length
+    var waveTask: Task<Void, Never>?
+    @Published var showWave: Bool = (UserDefaults.standard.object(forKey: "showWave") as? Bool) ?? true { didSet { UserDefaults.standard.set(showWave, forKey: "showWave") } }
+    @Published var askRename = false
     @Published var filmVersion = 0            // goes up when a new picture for the thumbnail timeline is ready
     let film = FilmCache()
     /// Off: the transcript side is hidden and the video side has the whole window (View > Transcript).
@@ -237,6 +242,14 @@ final class AppState: ObservableObject {
             self.player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
             self.thumbs.setAsset(asset)
             self.film.setAsset(asset) { [weak self] in self?.filmVersion += 1 }
+            self.waveTask?.cancel(); self.wave = []; self.wavePauses = []
+            self.waveTask = Task.detached(priority: .utility) { [weak self] in
+                let v = await Wave.levels(video: url)
+                await MainActor.run {
+                    guard let self, self.videoURL == url, !v.isEmpty else { return }
+                    self.wavePauses = Wave.pauses(v); self.wave = v
+                }
+            }
             self.time = 0
             self.loopWindow = nil
             self.playStart = 0
