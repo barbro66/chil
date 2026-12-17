@@ -75,7 +75,7 @@ struct KeysHelp: View {
                     Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
                         ForEach(g.1, id: \.0) { k in
                             GridRow {
-                                Text(k.0).font(.system(size: 12, design: .monospaced)).foregroundStyle(Th.fg).frame(minWidth: 110, alignment: .leading)
+                                Text(k.0).font(g.0 == "Mouse" ? Th.ui(13) : .system(size: 12, design: .monospaced)).foregroundStyle(Th.fg).frame(minWidth: 110, alignment: .leading)
                                 Text(k.1).font(Th.ui(13)).foregroundStyle(Th.fg).fixedSize(horizontal: false, vertical: true)
                             }
                         }

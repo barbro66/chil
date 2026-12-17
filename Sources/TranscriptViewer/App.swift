@@ -22,6 +22,7 @@ struct TranscriptViewerApp: App {
         .commands { ChilCommands() }
         Window("Keyboard Shortcuts", id: "keys") { KeysWindow() }
             .windowResizability(.contentSize)
+            .handlesExternalEvents(matching: [])      // an opened file must never land here
         Settings { SettingsView() }
     }
 }
