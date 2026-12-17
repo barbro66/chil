@@ -430,10 +430,10 @@ struct ShareSheet: View {
                 Text("For people elsewhere, both sides need a VPN such as Tailscale. Sharing stops when you press Stop or quit Chil.").font(Th.ui(12)).foregroundStyle(Th.mut).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                if s.server != nil { Button("Stop Sharing") { s.stopSharing(); dismiss() } }
+                if s.server != nil { Button("Stop Sharing") { s.stopSharing(); dismiss() }.help("Close the session: the link stops working") }
                 Spacer()
                 if let first = s.shareLinks.first {
-                    Button(copied ? "Copied" : "Copy Link") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(first, forType: .string); copied = true }
+                    Button(copied ? "Copied" : "Copy Link") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(first, forType: .string); copied = true }.help("Copy the link to send to the people in the session")
                 }
                 Button(s.server == nil && !s.sharePreparing ? "Close" : "Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }

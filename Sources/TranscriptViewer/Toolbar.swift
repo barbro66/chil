@@ -19,9 +19,11 @@ struct ViewerToolbar: ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             ControlGroup {
                 Button { s.setZoom(s.zoom / 1.5) } label: { Label("Zoom Out", systemImage: "minus.magnifyingglass") }
+                    .help("Zoom out of the picture (Command-minus)")
                 Button { s.zoomReset() } label: { Text("\(Int((s.zoom * 100).rounded()))%").monospacedDigit().frame(minWidth: 38) }
                     .help("Zoom of the picture. Click for the whole picture (Command-0).")
                 Button { s.setZoom(s.zoom * 1.5) } label: { Label("Zoom In", systemImage: "plus.magnifyingglass") }
+                    .help("Zoom into the picture (Command-plus); drag the picture to move around it")
             } label: { Label("Zoom", systemImage: "magnifyingglass") }
             .help("Zoom into the picture; drag the picture to move around it")
         }

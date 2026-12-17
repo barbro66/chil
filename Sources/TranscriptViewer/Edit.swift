@@ -165,8 +165,8 @@ struct LineEditor: View {
                 .background(RoundedRectangle(cornerRadius: 4).fill(Th.bg))
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(Th.acc, lineWidth: 1.5))
             HStack(spacing: 8) {
-                Button("Save") { s.editText = text; s.commitEdit() }.buttonStyle(Boxed())
-                Button("Cancel") { s.cancelEdit() }.buttonStyle(Boxed())
+                Button("Save") { s.editText = text; s.commitEdit() }.buttonStyle(Boxed()).help("Save the line into the transcript file (Command-Return)")
+                Button("Cancel") { s.cancelEdit() }.buttonStyle(Boxed()).help("Leave the line as it was (Escape)")
                 Text("These are the lines as they stand in the file: the time, number and speaker, the talk, and the conduct under it. Command-Return saves, Escape cancels.")
                     .font(Th.ui(12)).foregroundStyle(Th.mut).fixedSize(horizontal: false, vertical: true)
             }

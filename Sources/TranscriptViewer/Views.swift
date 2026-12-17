@@ -175,6 +175,7 @@ struct ContentView: View {
                 .frame(width: 9)
                 .contentShape(Rectangle())
                 .onHover { inside in if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() } }
+                .help("Drag to give the video or the transcript more room; double-click for the standard 40%")
                 .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { v in
                         if dragFrom == nil { dragFrom = left }
@@ -244,6 +245,7 @@ struct KeyRow: View {
             Spacer(minLength: 0)
         }
         .font(Th.ui(11.5)).foregroundStyle(Th.mut).lineLimit(1)
+        .help("Key to the bar above: the colour of each speaker's talk, stills, and the numbered extracts")
     }
 }
 
@@ -484,6 +486,7 @@ struct Timeline: View {
                 }
                 dragFrom = nil
             })
+        .help("The timeline around the playhead: thumbnails, sound, talk and conduct. Drag to scrub; click to go to a time.")
         .onAppear { wantFilm() }
         .onChange(of: Int(s.time)) { _, _ in wantFilm() }
         .onChange(of: s.videoURL) { _, _ in wantFilm() }
@@ -498,6 +501,7 @@ struct ClockLabel: View {
     var body: some View {
         Text(clock(playClock.time, decimals: 2)).font(Th.mono(13)).foregroundStyle(Th.fg).monospacedDigit()
             .frame(minWidth: 62, alignment: .trailing).fixedSize()
+            .help("Play position (minutes:seconds)")
     }
 }
 

@@ -23,6 +23,7 @@ struct StartView: View {
                     Text("Its transcript is the .txt file of the same name beside it. If there is none, Chil offers to make one.")
                         .font(Th.ui(13)).foregroundStyle(Th.mut).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     Button("Open Video…") { openPanel(s) }.controlSize(.large).buttonStyle(.borderedProminent).tint(Th.acc).padding(.top, 4)
+                        .help("Choose a video file (Command-O)")
                 }
                 .padding(.vertical, 34).padding(.horizontal, 24).frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: 10).fill(dropping ? Th.cur : Th.panel))
@@ -33,6 +34,7 @@ struct StartView: View {
                             Text("Recent").font(Th.ui(13, .semibold)).foregroundStyle(Th.mut)
                             Spacer()
                             Button("Clear") { prefs.recents = [] }.buttonStyle(.plain).font(Th.ui(12)).foregroundStyle(Th.mut)
+                                .help("Empty the list of recent clips (the files stay where they are)")
                         }
                         VStack(spacing: 0) {
                             ForEach(Array(recent.prefix(10).enumerated()), id: \.element) { k, p in
@@ -93,6 +95,7 @@ struct RecentRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
+        .help("Open \((path as NSString).abbreviatingWithTildeInPath). Right-click for Show in Finder.")
         .contextMenu {
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             Button("Remove from Recent") { AppPrefs.shared.recents.removeAll { $0 == path } }

@@ -105,19 +105,19 @@ struct GeneratePanel: View {
                 Text("The transcript was not made").font(Th.ui(15, .semibold)).foregroundStyle(Th.fg)
                 Text(e).font(Th.ui(13)).foregroundStyle(Th.fg).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 HStack(spacing: 8) {
-                    Button("Try again") { s.generate() }.buttonStyle(Boxed())
+                    Button("Try again") { s.generate() }.buttonStyle(Boxed()).help("Make the transcript again with the same settings")
                     SettingsLink { Text("Settings…") }.buttonStyle(Boxed())
                     if s.genNeedsPython {
-                        Button("Install Apple's Tools…") { let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/xcode-select"); p.arguments = ["--install"]; try? p.run() }.buttonStyle(Boxed())
+                        Button("Install Apple's Tools…") { let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/xcode-select"); p.arguments = ["--install"]; try? p.run() }.buttonStyle(Boxed()).help("Install Apple's command line developer tools, which bring Python 3")
                     }
-                    Button("Dismiss") { s.genError = nil }.buttonStyle(Boxed())
+                    Button("Dismiss") { s.genError = nil }.buttonStyle(Boxed()).help("Hide this message")
                 }
             } else {
                 Text("No transcript for this video").font(Th.ui(15, .semibold)).foregroundStyle(Th.fg)
                 Text("The app looks for \(s.sidecarName) beside the video. It can make a first-pass draft.")
                     .font(Th.ui(13)).foregroundStyle(Th.fg).fixedSize(horizontal: false, vertical: true)
                 GenerateChoice()
-                Button("Generate transcript") { s.generate() }.buttonStyle(Boxed())
+                Button("Generate transcript") { s.generate() }.buttonStyle(Boxed()).help("Make a transcript of this clip (Shift-Command-G)")
             }
         }
         .padding(14)
@@ -139,7 +139,7 @@ struct GenerateBar: View {
                 Text(s.genDraftShown ? "Words only for now. \(s.maker.who) is adding speakers, conduct and stills." : "Making the transcript of \(s.genVideoName)")
                     .font(Th.ui(13, .semibold)).foregroundStyle(Th.fg).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
-                Button("Cancel") { s.cancelGenerate() }.buttonStyle(Boxed())
+                Button("Cancel") { s.cancelGenerate() }.buttonStyle(Boxed()).help("Stop making the transcript; what is already on screen stays")
             }
             TimelineView(.periodic(from: .now, by: 1)) { c in
                 Text("Step \(max(1, s.genStepNo)) of \(s.genSteps). \(mmss(c.date.timeIntervalSince(s.genStarted ?? c.date))) so far, about \(s.genEstimate) \(s.genEstimate == 1 ? "minute" : "minutes") in all. \(s.genLog.last ?? "")")
@@ -165,6 +165,7 @@ struct GenerateChoice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle(isOn: $s.genMondada) { Text("Mondada transcript: speakers, embodied conduct and stills").font(Th.ui(13)).foregroundStyle(Th.fg) }.toggleStyle(.checkbox)
+                .help("On: a language model adds speakers, embodied conduct and stills. Off: the talk only, made on this Mac.")
             Text(s.genMondada
                  ? "The words appear after \(mins(s.quickMinutes)), so you can start work. \(s.maker.who) then adds speakers, conduct and stills in the background: \(mins(s.estimateMinutes)) in all for this clip."
                  : "The talk only: the words and their times from the speech recognition in macOS, without speakers. It is made on this Mac, nothing is sent anywhere, and it takes \(mins(s.nativeMinutes)) for this clip.")
@@ -172,15 +173,19 @@ struct GenerateChoice: View {
             Picker("Speech recognition", selection: Binding(get: { Recogniser.chosen }, set: { Recogniser.chosen = $0; s.objectWillChange.send() })) {
                 ForEach(Recogniser.allCases) { Text($0.label).tag($0) }
             }.font(Th.ui(13)).frame(maxWidth: 520, alignment: .leading)
+                .help("The speech recogniser for the words and their times: the one in macOS, or Whisper (downloaded once, then run on this Mac)")
             Toggle(isOn: Binding(get: { SpeakerTurns.on }, set: { SpeakerTurns.on = $0; s.objectWillChange.send() })) {
                 Text("Tell speakers apart by voice and mark overlapping talk (on this Mac; a small download the first time)").font(Th.ui(13)).foregroundStyle(Th.fg)
             }.toggleStyle(.checkbox)
+                .help("Find who speaks when from the sound alone, on this Mac; a letter is a voice, not a person")
             Picker("Language of the talk", selection: Binding(get: { s.genLanguage }, set: { s.genLanguage = $0 })) {
                 ForEach(NativeWords.languages, id: \.id) { Text($0.name).tag($0.id) }
             }.font(Th.ui(13)).frame(maxWidth: 300, alignment: .leading)
+                .help("The language spoken in the clip")
             if s.genMondada {
                 Text("Advice for the Mondada transcript (optional)").font(Th.ui(13)).foregroundStyle(Th.fg).padding(.top, 4)
                 TextEditor(text: $s.genAdvice)
+                    .help("Advice for the model: who is who, what to watch closely, what to leave out, terms to use")
                     .font(Th.ui(13)).frame(height: 76)
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Th.rule))
                     .overlay(alignment: .topLeading) {
