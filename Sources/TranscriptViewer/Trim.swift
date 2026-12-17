@@ -147,11 +147,11 @@ struct MarkButtons: View {
     @EnvironmentObject var s: AppState
     // short fixed labels, so that the controls stay on one line and do not move; the marks and their times show on the timelines
     var body: some View {
-        Button("In") { s.markIn() }.buttonStyle(Pill(on: s.inPoint != nil, width: 34))
+        Button("In") { s.markIn() }.buttonStyle(Pill(on: s.inPoint != nil, width: 28))
             .help(s.inPoint.map { "Section starts at \(clock($0, decimals: 2)). Click to set it here (I). X clears the marks." } ?? "Mark the start of a section here (I)")
-        Button("Out") { s.markOut() }.buttonStyle(Pill(on: s.outPoint != nil, width: 40))
+        Button("Out") { s.markOut() }.buttonStyle(Pill(on: s.outPoint != nil, width: 34))
             .help(s.outPoint.map { "Section ends at \(clock($0, decimals: 2)). Click to set it here (O). X clears the marks." } ?? "Mark the end of a section here (O)")
-        Button(s.trimBusy ? "…" : "Trim") { s.trimSelection() }.buttonStyle(Pill(width: 44)).disabled(s.selection == nil || s.trimBusy).opacity(s.selection == nil ? 0.45 : 1)
+        Button(s.trimBusy ? "…" : "Trim") { s.trimSelection() }.buttonStyle(Pill(width: 38)).disabled(s.selection == nil || s.trimBusy).opacity(s.selection == nil ? 0.45 : 1)
             .help("Save the marked section as its own video and transcript, and open it in a new viewer")
     }
 }

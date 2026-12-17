@@ -85,9 +85,9 @@ final class AppState: ObservableObject {
     @Published var showMondada: Bool = (UserDefaults.standard.object(forKey: "showMondada") as? Bool) ?? true { didSet { UserDefaults.standard.set(showMondada, forKey: "showMondada") } }
     var visibleTracks: [Track] { showMondada ? transcript.tracks : transcript.tracks.filter { $0.kind == "t" } }
     /// The share of the window's width that the video side takes. The divider between the sides is dragged to change it.
-    @Published var split: Double = (UserDefaults.standard.object(forKey: "split") as? Double) ?? 0.4 { didSet { UserDefaults.standard.set(split, forKey: "split") } }
+    @Published var split: Double = (UserDefaults.standard.object(forKey: "split") as? Double) ?? 0.42 { didSet { UserDefaults.standard.set(split, forKey: "split") } }
     /// The large video style: the video side wide (V switches between this and the standard 40%).
-    var largeVideo: Bool { get { split > 0.55 } set { split = newValue ? 0.8 : 0.4 } }
+    var largeVideo: Bool { get { split > 0.55 } set { split = newValue ? 0.8 : 0.42 } }
     @Published var zoom: CGFloat = 1                        // video zoom, and the point of the picture held at the centre (0...1, y down)
     @Published var cx: CGFloat = 0.5
     @Published var cy: CGFloat = 0.5

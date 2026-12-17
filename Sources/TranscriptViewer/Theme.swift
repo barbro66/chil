@@ -23,6 +23,8 @@ enum Th {
     static let b3 = dyn(0xd9e6d8, 0x2f4330)
     static let b4 = dyn(0xe6e6e6, 0x3a3a3a)
     static let panel = dyn(0xf6f6f6, 0x1f1f1f)
+    /// The transcript's own ground: a warm off-white, so that the text reads as a page beside the video side.
+    static let paper = dyn(0xfbf9f4, 0x1b1a18)
     static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { Font.custom("Helvetica Neue", size: size).weight(weight) }
     static func mono(_ size: CGFloat) -> Font { Font.custom("Menlo", size: size) }
     static func tint(_ kind: String) -> Color { kind == "t" ? b1 : kind == "g" ? b2 : kind == "p" ? b3 : b4 }

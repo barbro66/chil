@@ -223,7 +223,7 @@ struct LeftPane: View {
                 }
                 Text("Keyboard shortcuts: Command-/ or the Keys button in the toolbar.").font(Th.ui(12)).foregroundStyle(Th.mut).padding(.top, 10)
             }
-            .padding(.horizontal, 20).padding(.vertical, 18)
+            .padding(.horizontal, 18).padding(.vertical, 18)
         }
         .scrollIndicators(.never)       // the side still scrolls when the window is short, without a scroll bar
         .background(Th.panel)
@@ -234,6 +234,7 @@ struct KeyRow: View {
     @EnvironmentObject var s: AppState
     var body: some View {
         HStack(spacing: 12) {
+          HStack(spacing: 12) {
             ForEach(Array(s.transcript.speakers.enumerated()), id: \.offset) { k, sp in
                 HStack(spacing: 4) {
                     Rectangle().fill(speakerColours[k % speakerColours.count]).frame(width: 10, height: 4)
@@ -242,55 +243,53 @@ struct KeyRow: View {
             }
             if !s.transcript.stills.isEmpty { HStack(spacing: 4) { Rectangle().fill(Th.acc).frame(width: 2, height: 8); Text("still") } }
             if !s.transcript.extracts.isEmpty { Text("1 to \(s.transcript.extracts.count): extracts") }
-            Spacer(minLength: 0)
+          }
+          .help("Key to the bar above: the colour of each speaker's talk, stills, and the numbered extracts")
+            Spacer(minLength: 4)
+            // the play position sits here, so that the controls below fit on one line
+            ClockLabel()
         }
         .font(Th.ui(11.5)).foregroundStyle(Th.mut).lineLimit(1)
-        .help("Key to the bar above: the colour of each speaker's talk, stills, and the numbered extracts")
     }
 }
 
 struct Controls: View {
     @EnvironmentObject var s: AppState
     @ViewBuilder var transport: some View {
-        Button("−5s") { s.step(-5) }.buttonStyle(Pill()).help("Back 5 seconds (Shift+Left)")
-        Button("−1s") { s.step(-1) }.buttonStyle(Pill()).help("Back 1 second (Left)")
+        Button("−5") { s.step(-5) }.buttonStyle(Pill(width: 28)).help("Back 5 seconds (Shift+Left)")
+        Button("−1") { s.step(-1) }.buttonStyle(Pill(width: 28)).help("Back 1 second (Left)")
         Button { s.back() } label: { Image(systemName: "backward.end.fill").font(.system(size: 11)) }.buttonStyle(Pill(square: true)).help("Back to the start of the marked section, or without one to where play started (B)")
         Button { s.toggle() } label: {
             Image(systemName: s.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 15)).foregroundStyle(Th.fg)
-                .frame(width: 40, height: 34).background(RoundedRectangle(cornerRadius: 7).fill(Th.bg))
+                .frame(width: 36, height: 30).background(RoundedRectangle(cornerRadius: 7).fill(Th.bg))
                 .overlay(RoundedRectangle(cornerRadius: 7).stroke(Th.rule, lineWidth: 1)).contentShape(Rectangle())
         }.buttonStyle(.plain).padding(.horizontal, 2).help("Play or pause (Space)")
         Button { s.loopPart() } label: { Image(systemName: "repeat").font(.system(size: 12, weight: .semibold)) }
             .buttonStyle(Pill(square: true, on: s.loop == .part)).help("Loop the marked section, or without one from where play started to here (\(s.loopKey))")
-        Button("+1s") { s.step(1) }.buttonStyle(Pill()).help("Forward 1 second (Right)")
-        Button("+5s") { s.step(5) }.buttonStyle(Pill()).help("Forward 5 seconds (Shift+Right)")
+        Button("+1") { s.step(1) }.buttonStyle(Pill(width: 28)).help("Forward 1 second (Right)")
+        Button("+5") { s.step(5) }.buttonStyle(Pill(width: 28)).help("Forward 5 seconds (Shift+Right)")
     }
     @ViewBuilder var options: some View {
         Button { s.setMuted(!s.muted) } label: { Image(systemName: s.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.system(size: 12)) }
             .buttonStyle(Pill(square: true)).help("Sound on or off (M)")
         Picker("", selection: Binding(get: { s.rate }, set: { s.setRate($0) })) {
             Text("0.25x").tag(Float(0.25)); Text("0.5x").tag(Float(0.5)); Text("1x").tag(Float(1))
-        }.labelsHidden().frame(width: 70).help("Playback speed")
+        }.labelsHidden().frame(width: 60).help("Playback speed")
         Picker("", selection: Binding(get: { s.loop }, set: { v in
             if v == .part { s.loopPart() } else { s.loop = v; s.loopWindow = nil; s.setLoopWindow(at: s.time) }
         })) {
             ForEach(LoopMode.allCases.filter { $0 != .part || s.loop == .part }) { Text($0.rawValue).tag($0) }
-        }.labelsHidden().frame(width: 100).help("Play a small part again and again")
+        }.labelsHidden().frame(width: 78).help("Play a small part again and again: the line, or the last 1, 2 or 5 seconds")
     }
     var time: some View { ClockLabel() }
     var body: some View {
         // one row where it fits, two where the side is narrow
+        // one line; two only where the side is too narrow for it (the play position is in the row above)
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 5) { transport; options; MarkButtons(); Spacer(minLength: 4); time }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 5) { transport; Spacer(minLength: 6); time }
-                HStack(spacing: 5) { options; MarkButtons(); Spacer(minLength: 0) }
-            }
-            // narrower still: nothing may run past the edge of the side
+            HStack(spacing: 3) { transport; Divider().frame(height: 18).padding(.horizontal, 2); options; Divider().frame(height: 18).padding(.horizontal, 2); MarkButtons(); Spacer(minLength: 0) }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 4) { transport; Spacer(minLength: 0) }
-                HStack(spacing: 5) { options; Spacer(minLength: 4); time }
-                HStack(spacing: 5) { MarkButtons(); Spacer(minLength: 0) }
+                HStack(spacing: 4) { options; MarkButtons(); Spacer(minLength: 0) }
             }
         }
     }
@@ -587,7 +586,7 @@ struct TranscriptPane: View {
                 }
             }
         }
-        .background(Th.bg)
+        .background(Th.paper)
     }
     func content(_ ft: Fit) -> some View {
         LazyVStack(alignment: .leading, spacing: 0) {
