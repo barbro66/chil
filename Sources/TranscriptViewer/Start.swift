@@ -32,7 +32,7 @@ struct StartView: View {
                         HStack {
                             Text("Recent").font(Th.ui(13, .semibold)).foregroundStyle(Th.mut)
                             Spacer()
-                            Button("Clear") { prefs.recents = [] }.buttonStyle(.link).font(Th.ui(12))
+                            Button("Clear") { prefs.recents = [] }.buttonStyle(.plain).font(Th.ui(12)).foregroundStyle(Th.mut)
                         }
                         VStack(spacing: 0) {
                             ForEach(Array(recent.prefix(10).enumerated()), id: \.element) { k, p in
