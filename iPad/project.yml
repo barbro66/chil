@@ -8,7 +8,7 @@ settings:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""   # your team ID
     CODE_SIGN_STYLE: Automatic
-    TARGETED_DEVICE_FAMILY: "2"
+    TARGETED_DEVICE_FAMILY: "1,2"   # iPhone (including iPhone Duo) and iPad
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "2"
 targets:
@@ -27,6 +27,7 @@ targets:
       properties:
         CFBundleDisplayName: Chil
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSLocalNetworkUsageDescription: Chil shares a clip with people on this network when you choose Share Session.
         UIFileSharingEnabled: true

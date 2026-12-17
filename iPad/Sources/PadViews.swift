@@ -70,6 +70,7 @@ struct FolderView: View {
 struct ViewerView: View {
     @EnvironmentObject var s: PadState
     @State private var dragStart: CGFloat? = nil
+    @Environment(\.horizontalSizeClass) private var width
     var body: some View {
         NavigationStack {
             GeometryReader { g in
@@ -93,6 +94,20 @@ struct ViewerView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) { Button { s.close() } label: { Label("Clips", systemImage: "chevron.left") } }
+                if width == .compact {
+                    // a phone, or the folded iPhone Duo: everything in one menu, as there is no menu bar
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            Section("Video Size") { sizeButtons }
+                            Toggle("Mondada", isOn: $s.showMondada)
+                            Toggle("Stills", isOn: $s.showStills)
+                            Button { s.showShare = true } label: { Label("Share Session…", systemImage: "person.2.fill") }
+                                .disabled(s.transcript.lines.isEmpty)
+                            Button { s.showExport = true } label: { Label("Export Transcript as PDF…", systemImage: "doc.richtext") }
+                                .disabled(s.transcript.lines.isEmpty)
+                        } label: { Label("More", systemImage: "ellipsis.circle").foregroundStyle(s.server != nil ? Th.acc : Th.fg) }
+                    }
+                } else {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Menu {
                         Button("Standard Video") { withAnimation { s.split = 0.45 } }
@@ -104,12 +119,18 @@ struct ViewerView: View {
                     Button { s.showShare = true } label: { Label("Share", systemImage: "person.2.fill").foregroundStyle(s.server != nil ? Th.acc : Th.fg) }
                         .disabled(s.transcript.lines.isEmpty)
                 }
+                }
             }
             .sheet(isPresented: Binding(get: { s.editing != nil }, set: { if !$0 { s.editing = nil } })) { EditSheet() }
             .sheet(isPresented: $s.showShare) { ShareSheet() }
             .fullScreenCover(isPresented: $s.showExport) { ExportSheet() }
             .background(KeyCommands())
         }
+    }
+    @ViewBuilder var sizeButtons: some View {
+        Button("Standard Video") { withAnimation { s.split = 0.45 } }
+        Button("Large Video") { withAnimation { s.split = 0.72 } }
+        Button("Video Only") { withAnimation { s.split = 0.97 } }
     }
     /// The line between video and transcript: drag it to size the video.
     func divider(vertical: Bool, total: CGFloat) -> some View {
