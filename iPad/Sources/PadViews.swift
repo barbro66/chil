@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 @main
 struct ChilPadApp: App {
-    @StateObject private var s = PadState.shared
+    @ObservedObject private var s = PadState.shared
     var body: some Scene {
         WindowGroup {
             Group {
