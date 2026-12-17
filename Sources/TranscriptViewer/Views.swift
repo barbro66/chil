@@ -97,19 +97,14 @@ struct VideoBox: View {
                     }
                 }
                 subtitle(width: g.size.width)
-                VStack {
-                    HStack(spacing: 3) {
-                        Spacer()
-                        Button("CC") { s.subtitles.toggle() }.buttonStyle(OnVideo(on: s.subtitles)).help("Subtitles on or off (C)")
-                        Button { s.setZoom(s.zoom / 1.5) } label: { Image(systemName: "minus.magnifyingglass") }.buttonStyle(OnVideo()).help("Zoom out of the picture")
-                        Text("\(Int((s.zoom * 100).rounded()))%").font(.system(size: 11)).foregroundStyle(.white)
-                            .frame(minWidth: 30, minHeight: 24).padding(.horizontal, 5)
-                            .background(RoundedRectangle(cornerRadius: 3).fill(Color.black.opacity(0.62))).help("Zoom of the picture. Click for the whole picture.")
-                            .onTapGesture { s.zoomReset() }
-                        Button { s.setZoom(s.zoom * 1.5) } label: { Image(systemName: "plus.magnifyingglass") }.buttonStyle(OnVideo()).help("Zoom into the picture")
-                    }
-                    Spacer()
-                }.padding(6)
+                if s.zoom != 1 {
+                    // the zoom is set in the toolbar; while zoomed, a small note on the picture says so and gives the way back
+                    VStack { HStack { Spacer()
+                        Text("\(Int((s.zoom * 100).rounded()))%").font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
+                            .padding(.horizontal, 7).padding(.vertical, 3).background(Capsule().fill(Color.black.opacity(0.55)))
+                            .onTapGesture { s.zoomReset() }.help("Click for the whole picture")
+                    }; Spacer() }.padding(8)
+                }
             }
         }
         .aspectRatio(s.videoSize.width / max(1, s.videoSize.height), contentMode: .fit)
@@ -225,8 +220,7 @@ struct LeftPane: View {
                     Timeline().frame(height: 30 + Timeline.filmHeight(s) + Timeline.waveHeight(s) + CGFloat(s.visibleTracks.count) * 24)
                     NowPanel().padding(.top, 8)
                 }
-                Text("The dotted line marks where play last started. Keys: Space plays, arrows move 1 s (with Shift 5 s), comma and full stop move one frame, C turns the subtitles on or off, B goes back to the start point, \(s.loopKey) loops from there to here, V switches between a standard and a large video; drag the line between video and transcript for any size. I and O mark the start and end of a section; marking the same place twice, or X, clears them. With a section marked, Back goes to its start and the loop button (\(s.loopKey)) repeats it; Play always plays from where you are. Trim saves the section as its own video and transcript. While the video plays, Left is Back and Right goes to the end of the section. M turns the sound off or on.\(s.jklKeys ? " J plays backwards, K pauses and L plays forwards; J or L again goes faster." : "") The sound row shows the level, with the length of each pause of 0.2 s or more. Drag either timeline to scrub. Click a transcript line or a still to move the video there. Hover over a still to enlarge it; double-click one to zoom the video on that detail. Drag the zoomed video to move around it.")
-                    .font(Th.ui(12.5)).foregroundStyle(Th.mut).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+                Text("Keyboard shortcuts: Command-/ or the Keys button in the toolbar.").font(Th.ui(12)).foregroundStyle(Th.mut).padding(.top, 10)
             }
             .padding(.horizontal, 20).padding(.vertical, 18)
         }
@@ -260,8 +254,9 @@ struct Controls: View {
         Button("−1s") { s.step(-1) }.buttonStyle(Pill()).help("Back 1 second (Left)")
         Button { s.back() } label: { Image(systemName: "backward.end.fill").font(.system(size: 11)) }.buttonStyle(Pill(square: true)).help("Back to the start of the marked section, or without one to where play started (B)")
         Button { s.toggle() } label: {
-            Image(systemName: s.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 15)).foregroundStyle(Th.bg)
-                .frame(width: 38, height: 38).background(Circle().fill(Th.acc)).contentShape(Circle())
+            Image(systemName: s.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 15)).foregroundStyle(Th.fg)
+                .frame(width: 40, height: 34).background(RoundedRectangle(cornerRadius: 7).fill(Th.bg))
+                .overlay(RoundedRectangle(cornerRadius: 7).stroke(Th.rule, lineWidth: 1)).contentShape(Rectangle())
         }.buttonStyle(.plain).padding(.horizontal, 2).help("Play or pause (Space)")
         Button { s.loopPart() } label: { Image(systemName: "repeat").font(.system(size: 12, weight: .semibold)) }
             .buttonStyle(Pill(square: true, on: s.loop == .part)).help("Loop the marked section, or without one from where play started to here (\(s.loopKey))")
@@ -279,9 +274,6 @@ struct Controls: View {
         })) {
             ForEach(LoopMode.allCases.filter { $0 != .part || s.loop == .part }) { Text($0.rawValue).tag($0) }
         }.labelsHidden().frame(width: 100).help("Play a small part again and again")
-        Button { s.startSharing() } label: { Image(systemName: "person.2.fill").font(.system(size: 11)).foregroundStyle(s.server != nil ? Th.acc : Th.fg) }
-            .buttonStyle(Pill(square: true)).disabled(s.transcript.lines.isEmpty || s.sidecarURL == nil)
-            .help(s.server != nil ? "Sharing: \(s.shareViewers) open. Click for the link or to stop." : "Share Session: colleagues on your network watch, comment and edit in a browser (Option-Command-S)")
     }
     var time: some View { ClockLabel() }
     var body: some View {
@@ -595,13 +587,7 @@ struct TranscriptPane: View {
     }
     func content(_ ft: Fit) -> some View {
         LazyVStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Button("Open plain text") { s.openPlainText() }.buttonStyle(Boxed()).disabled(s.transcript.lines.isEmpty && s.transcript.header.isEmpty)
-                    .help("Opens the transcript file in your text editor. Changes you save there show here at once.")
-                Toggle(isOn: $s.follow) { Text("follow the video").font(Th.ui(13)).foregroundStyle(Th.fg) }.toggleStyle(.checkbox)
-                if s.copied { Text("Copied.").font(Th.ui(13)).foregroundStyle(Th.mut) }
-                Spacer(minLength: 0)
-            }.padding(.bottom, 4)
+            if s.copied { Text("Copied.").font(Th.ui(13)).foregroundStyle(Th.mut).padding(.bottom, 4) }
             if s.videoURL != nil, !s.genRunning, s.genError != nil || s.transcript.lines.isEmpty { GeneratePanel() }
             ForEach(s.transcript.lines) { l in
                 LineRow(line: l, isCurrent: s.current == l.id, fit: ft).id(l.id)

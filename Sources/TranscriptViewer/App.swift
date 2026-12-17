@@ -20,6 +20,8 @@ struct TranscriptViewerApp: App {
         // files opened from the Finder go through AppDelegate, which picks the window; SwiftUI must not make one of its own for them
         .handlesExternalEvents(matching: [])
         .commands { ChilCommands() }
+        Window("Keyboard Shortcuts", id: "keys") { KeysWindow() }
+            .windowResizability(.contentSize)
         Settings { SettingsView() }
     }
 }
@@ -53,6 +55,9 @@ struct ChilCommands: Commands {
             Button("Export Web Viewer…") { state?.exportWeb() }.disabled(empty || state?.trimBusy == true)
             Button(state?.server != nil ? "Sharing Session…" : "Share Session…") { state?.startSharing() }.keyboardShortcut("s", modifiers: [.command, .option]).disabled(empty || state?.sidecarURL == nil)
             Button("Export Transcript as PDF…") { state?.askExport = true }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(empty)
+        }
+        CommandGroup(replacing: .help) {
+            Button("Keyboard Shortcuts") { openWindow(id: "keys") }.keyboardShortcut("/")
         }
         CommandGroup(after: .toolbar) {
             if let s = state { ViewMenu(state: s) }

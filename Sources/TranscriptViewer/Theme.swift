@@ -45,12 +45,12 @@ struct Pill: ButtonStyle {
         configuration.label
             .font(Th.ui(12.5))
             .lineLimit(1).fixedSize()
-            .foregroundStyle(on ? Th.bg : Th.fg)
-            .frame(width: square ? 30 : width, height: 30)
+            .foregroundStyle(on ? Th.acc : Th.fg)
+            .frame(width: square ? 30 : width, height: 28)
             .padding(.horizontal, square || width != nil ? 0 : 8)
-            .background(Capsule().fill(on ? Th.acc : Th.bg))
-            .overlay(Capsule().stroke(on ? Th.acc : (configuration.isPressed ? Th.mut : Th.rule), lineWidth: 1))
-            .contentShape(Capsule())
+            .background(RoundedRectangle(cornerRadius: 6).fill(on ? Th.cur : (configuration.isPressed ? Th.rule : Th.bg)))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(on ? Th.acc.opacity(0.6) : Th.rule, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 6))
     }
 }
 

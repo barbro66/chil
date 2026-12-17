@@ -41,6 +41,7 @@ struct ViewerWindow: View {
     // the window creates this state and owns it, so here StateObject is right
     @StateObject private var state = AppState()
     @Environment(\.openWindow) private var openWindow
+    @State private var showKeys = false
     var body: some View {
         ContentView()
             .environmentObject(state)
@@ -48,6 +49,7 @@ struct ViewerWindow: View {
             .environmentObject(state.slowClock)
             .frame(minWidth: 960, minHeight: 640)
             .navigationTitle(state.windowTitle)
+            .toolbar { if state.videoURL != nil { ViewerToolbar(s: state, showKeys: $showKeys) } }
             .background(WindowReader { w in
                 state.window = w
                 // windows are not brought back at the next launch (a crash or a forced quit would otherwise reopen them all, empty)
