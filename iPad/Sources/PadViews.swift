@@ -201,7 +201,10 @@ struct PlayerView: UIViewRepresentable {
         var pl: AVPlayerLayer { layer as! AVPlayerLayer }
     }
     func makeUIView(context: Context) -> V { let v = V(); v.pl.player = player; v.pl.videoGravity = .resizeAspect; v.backgroundColor = .black; return v }
-    func updateUIView(_ v: V, context: Context) {}
+    /// SwiftUI calls this whenever the view is redrawn with new values: keep the layer on the player it was given.
+    func updateUIView(_ v: V, context: Context) {
+        if v.pl.player !== player { v.pl.player = player }
+    }
 }
 
 /// The video with its zoom, subtitles and the buttons over it, as on the Mac.
