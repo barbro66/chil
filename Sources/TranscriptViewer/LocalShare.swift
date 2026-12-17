@@ -272,11 +272,11 @@ extension AppState {
                     switch result {
                     case .success(let port):
                         self.server = srv
-                        // links by number first (they work where .local names do not), this network before Tailscale (100.64/10)
+                        // links by number first (they work where .local names do not), Tailscale (100.64/10) before this network
                         let all = SessionServer.addresses()
                         let isIP = { (a: String) in a.first?.isNumber == true }
                         let isTail = { (a: String) -> Bool in let p = a.split(separator: "."); return p.count == 4 && p[0] == "100" && (64...127).contains(Int(p[1]) ?? 0) }
-                        let order = all.filter { isIP($0) && !isTail($0) } + all.filter(isTail) + all.filter { !isIP($0) }
+                        let order = all.filter(isTail) + all.filter { isIP($0) && !isTail($0) } + all.filter { !isIP($0) }
                         self.shareLinks = order.map { "http://\($0):\(port)/?k=\(srv.token)" }
                         if let first = self.shareLinks.first { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(first, forType: .string) }
                     case .failure(let e): self.shareError = "Sharing could not start: \(e.localizedDescription)"
