@@ -4,12 +4,12 @@ import AppKit
 /// Light editing in place: a double click on a line opens its lines of the file (time, number, speaker, talk and the rows of
 /// conduct under it) in a small editor. Saving writes them back to the transcript file, which is then read again.
 extension AppState {
-    private func fileLines(_ side: URL) -> [String]? {
+    func fileLines(_ side: URL) -> [String]? {
         guard let text = Transcript.read(side) else { return nil }
         return text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n")
     }
     /// The lines of the file that belong to one line of talk: its own line, and the rows that follow it up to the next blank line, timed line, heading or data line.
-    private func span(of line: TLine, in lines: [String]) -> Range<Int>? {
+    func span(of line: TLine, in lines: [String]) -> Range<Int>? {
         guard line.src >= 0, line.src < lines.count else { return nil }
         var end = line.src + 1
         while end < lines.count {

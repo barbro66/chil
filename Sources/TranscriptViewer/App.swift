@@ -45,6 +45,7 @@ struct TranscriptViewerApp: App {
             CommandGroup(replacing: .printItem) {
                 Button("Print Transcript…") { state.askExport = true }.keyboardShortcut("p").disabled(state.transcript.lines.isEmpty)
                 Button("Export Web Viewer…") { state.exportWeb() }.disabled(state.transcript.lines.isEmpty || state.trimBusy)
+                Button("Export Shared Session…") { state.exportWeb(shared: true) }.disabled(state.transcript.lines.isEmpty || state.trimBusy || state.sidecarURL == nil)
                 Button("Export Transcript as PDF…") { state.askExport = true }.keyboardShortcut("p", modifiers: [.command, .shift]).disabled(state.transcript.lines.isEmpty)
             }
             CommandGroup(after: .toolbar) {
@@ -139,7 +140,7 @@ func selfTest(_ state: AppState) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
             Task { @MainActor in
                 var r = "web ok\n"
-                do { try await state.writeWeb(to: URL(fileURLWithPath: web)) } catch { r = "FAILED \(error.localizedDescription)\n" }
+                do { try await state.writeWeb(to: URL(fileURLWithPath: web), shared: env["TV_SHARED"] != nil) } catch { r = "FAILED \(error.localizedDescription)\n" }
                 try? r.write(toFile: shot + ".txt", atomically: true, encoding: .utf8)
                 NSApplication.shared.terminate(nil)
             }
