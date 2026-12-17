@@ -272,7 +272,13 @@ extension AppState {
                     switch result {
                     case .success(let port):
                         self.server = srv
-                        self.shareLinks = SessionServer.addresses().map { "http://\($0):\(port)/?k=\(srv.token)" }
+                        // links by number first (they work where .local names do not), this network before Tailscale (100.64/10)
+                        let all = SessionServer.addresses()
+                        let isIP = { (a: String) in a.first?.isNumber == true }
+                        let isTail = { (a: String) -> Bool in let p = a.split(separator: "."); return p.count == 4 && p[0] == "100" && (64...127).contains(Int(p[1]) ?? 0) }
+                        let order = all.filter { isIP($0) && !isTail($0) } + all.filter(isTail) + all.filter { !isIP($0) }
+                        self.shareLinks = order.map { "http://\($0):\(port)/?k=\(srv.token)" }
+                        if let first = self.shareLinks.first { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(first, forType: .string) }
                     case .failure(let e): self.shareError = "Sharing could not start: \(e.localizedDescription)"
                     }
                 }
@@ -414,7 +420,7 @@ struct ShareSheet: View {
             } else if let e = s.shareError {
                 Text(e).font(Th.ui(13)).foregroundStyle(Th.acc).fixedSize(horizontal: false, vertical: true)
             } else if let first = s.shareLinks.first {
-                Text("Send this link to the people in your data session. They open it in a browser on the same network. Edits and comments go straight into the transcript file.")
+                Text("This link is on the clipboard. Send it to the people in your data session; they open it in a browser on the same network. Edits and comments go straight into the transcript file.")
                     .font(Th.ui(13)).foregroundStyle(Th.mut).fixedSize(horizontal: false, vertical: true)
                 Text(first).font(Th.mono(12.5)).textSelection(.enabled).padding(8).frame(maxWidth: .infinity, alignment: .leading).background(Th.panel)
                 if s.shareLinks.count > 1 {
