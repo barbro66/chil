@@ -54,6 +54,7 @@ struct ViewerWindow: View {
                 AppPrefs.shared.add(state)
                 if AppPrefs.shared.newWindow == nil { AppPrefs.shared.newWindow = { openWindow(value: $0) } }
                 NSApplication.shared.activate(ignoringOtherApps: true)
+                NSLog("Chil window appears with %@", url?.path ?? "nothing")
                 if let u = url { state.open(u) }
                 else if !AppPrefs.shared.pending.isEmpty {
                     let p = AppPrefs.shared.pending; AppPrefs.shared.pending = []
@@ -85,6 +86,7 @@ struct WindowReader: NSViewRepresentable {
 /// Files opened from the Finder or with `open`: each goes to its own window.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ app: NSApplication, open urls: [URL]) {
+        NSLog("Chil open %@ windows %d", urls.map(\.path).joined(separator: ", "), AppPrefs.shared.windows.count)
         for u in urls where u.isFileURL { AppPrefs.shared.open(u) }
     }
 }

@@ -16,6 +16,8 @@ struct TranscriptViewerApp: App {
         WindowGroup("Chil", id: "viewer", for: URL.self) { $url in
             ViewerWindow(url: $url)
         }
+        // files opened from the Finder go through AppDelegate, which picks the window; SwiftUI must not make one of its own for them
+        .handlesExternalEvents(matching: [])
         .commands { ChilCommands() }
         Settings { SettingsView() }
     }
