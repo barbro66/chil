@@ -279,7 +279,7 @@ struct Controls: View {
             if v == .part { s.loopPart() } else { s.loop = v; s.loopWindow = nil; s.setLoopWindow(at: s.time) }
         })) {
             ForEach(LoopMode.allCases.filter { $0 != .part || s.loop == .part }) { Text($0.rawValue).tag($0) }
-        }.labelsHidden().frame(width: 78).help("Play a small part again and again: the line, or the last 1, 2 or 5 seconds")
+        }.labelsHidden().frame(width: 90).help("Play a small part again and again: the line, or the last 1, 2 or 5 seconds")
     }
     var time: some View { ClockLabel() }
     var body: some View {
