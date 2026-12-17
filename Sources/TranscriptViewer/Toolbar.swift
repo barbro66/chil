@@ -7,13 +7,13 @@ struct ViewerToolbar: ToolbarContent {
     @Binding var showKeys: Bool
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Toggle(isOn: $s.showMondada) { Label("Mondada", systemImage: "text.justify.left") }
+            Button { s.showMondada.toggle() } label: { OnOff(title: "Mondada", image: "text.justify.left", on: s.showMondada) }
                 .help("Mondada transcript: conduct lines and their timeline rows (Shift-Command-M)")
-            Toggle(isOn: $s.showStills) { Label("Stills", systemImage: "photo.on.rectangle") }
+            Button { s.showStills.toggle() } label: { OnOff(title: "Stills", image: "photo.on.rectangle", on: s.showStills) }
                 .help("Stills beside the transcript (Shift-Command-K)")
-            Toggle(isOn: $s.showWave) { Label("Waveform", systemImage: "waveform") }
+            Button { s.showWave.toggle() } label: { OnOff(title: "Waveform", image: "waveform", on: s.showWave) }
                 .help("The sound as a waveform under the timeline, with the pauses")
-            Toggle(isOn: $s.subtitles) { Label("Subtitles", systemImage: "captions.bubble") }
+            Button { s.subtitles.toggle() } label: { OnOff(title: "Subtitles", image: "captions.bubble", on: s.subtitles) }
                 .help("Subtitles on the video (C)")
         }
         ToolbarItem(placement: .primaryAction) {
@@ -26,7 +26,7 @@ struct ViewerToolbar: ToolbarContent {
             .help("Zoom into the picture; drag the picture to move around it")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            Toggle(isOn: $s.follow) { Label("Follow", systemImage: "arrow.down.forward.and.arrow.up.backward") }
+            Button { s.follow.toggle() } label: { OnOff(title: "Follow", image: "arrow.down.forward.and.arrow.up.backward", on: s.follow) }
                 .help("The transcript follows the video")
             Button { s.openPlainText() } label: { Label("Plain Text", systemImage: "doc.plaintext") }
                 .disabled(s.transcript.lines.isEmpty && s.transcript.header.isEmpty)
@@ -93,5 +93,15 @@ struct KeysWindow: View {
     @ObservedObject private var prefs = AppPrefs.shared
     var body: some View {
         KeysHelp(loopKey: prefs.jklKeys ? "Shift+L" : "L", jkl: prefs.jklKeys).padding(22).frame(width: 480)
+    }
+}
+
+/// A toolbar switch that stays quiet: the symbol in the accent colour when on, plain when off (not a filled blue disc).
+struct OnOff: View {
+    let title: String, image: String, on: Bool
+    var body: some View {
+        Label(title, systemImage: image)
+            .foregroundStyle(on ? Th.acc : Th.mut)
+            .accessibilityValue(on ? "on" : "off")
     }
 }
