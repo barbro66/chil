@@ -32,10 +32,19 @@ final class AppPrefs: ObservableObject {
         // no viewer window has appeared yet (the app was started by opening this file): ask for one through File > New Window;
         // it takes the pending clip as it appears
         pending.append(u)
-        DispatchQueue.main.async {
+        askForWindow(tries: 12)
+    }
+
+    /// Opens an empty viewer window through File > New Window, which then takes the pending clips. At launch the menu
+    /// may not be built yet, so this tries again a few times, until a window has appeared.
+    private func askForWindow(tries: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
             guard self.windows.isEmpty, !self.pending.isEmpty else { return }
             for top in NSApp.mainMenu?.items ?? [] {
-                if let m = top.submenu, let i = m.items.firstIndex(where: { $0.title == "New Window" }) { m.performActionForItem(at: i); return }
+                if let m = top.submenu, let i = m.items.firstIndex(where: { $0.title == "New Window" }) { m.performActionForItem(at: i); break }
+            }
+            if tries > 1 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { if self.windows.isEmpty { self.askForWindow(tries: tries - 1) } }
             }
         }
     }
