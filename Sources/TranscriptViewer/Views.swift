@@ -270,6 +270,9 @@ struct Controls: View {
         })) {
             ForEach(LoopMode.allCases.filter { $0 != .part || s.loop == .part }) { Text($0.rawValue).tag($0) }
         }.labelsHidden().frame(width: 100).help("Play a small part again and again")
+        Button { s.shareSession() } label: { Image(systemName: "person.2.fill").font(.system(size: 11)) }
+            .buttonStyle(Pill(square: true)).disabled(s.transcript.lines.isEmpty || s.trimBusy || s.sidecarURL == nil)
+            .help("Share Session: make a Claude page where colleagues watch, comment and edit together (Option-Command-S)")
     }
     var time: some View { ClockLabel() }
     var body: some View {

@@ -2,29 +2,75 @@ import SwiftUI
 import AppKit
 import AVFoundation
 
-/// File > Export Web Viewer: a folder with one web page, the video and the stills. It opens in any browser and can be put on any web host.
+/// File > Export Web Viewer and File > Share Session: a folder with one web page, the video and the stills. It opens in any browser and can be put on any web host.
 extension AppState {
-    func exportWeb(shared: Bool = false) {
+    func exportWeb() {
         guard let video = videoURL, !transcript.lines.isEmpty, !trimBusy else { return }
         let a = NSAlert()
-        a.messageText = shared ? "Export a shared session with the whole video?" : "Export a web viewer with the whole video?"
-        a.informativeText = shared
-            ? "The folder holds a page for a shared data session: the video with its sound (made small enough to publish, under 30 MB), the transcript and the stills. Ask Claude to publish the folder as a Claude page. People you share the page with, signed in to Claude, can watch, comment, edit lines and rename speakers; Claude can then write the changes back to the transcript file.\n\nThe recording is then stored by Anthropic. Check that the consent given for this recording, and your data agreement, allow that."
-            : "The folder will hold the video with its sound, the transcript and the stills. Anyone who gets the folder, or its address when you put it on a web host, can watch and download the recording.\n\nCheck that the consent given for this recording allows that."
+        a.messageText = "Export a web viewer with the whole video?"
+        a.informativeText = "The folder will hold the video with its sound, the transcript and the stills. Anyone who gets the folder, or its address when you put it on a web host, can watch and download the recording.\n\nCheck that the consent given for this recording allows that."
         a.addButton(withTitle: "Choose Folder…"); a.addButton(withTitle: "Cancel")
         guard a.runModal() == .alertFirstButtonReturn else { return }
         let p = NSSavePanel()
         p.title = "Export Web Viewer"; p.prompt = "Export"
-        p.nameFieldStringValue = video.deletingPathExtension().lastPathComponent + (shared ? " shared session" : " web viewer")
+        p.nameFieldStringValue = video.deletingPathExtension().lastPathComponent + " web viewer"
         p.directoryURL = video.deletingLastPathComponent(); p.canCreateDirectories = true
         guard p.runModal() == .OK, let dir = p.url else { return }
         trimBusy = true; trimMessage = "Making the web viewer. The video is being copied in a form browsers play."
         Task { @MainActor in
             do {
-                try await writeWeb(to: dir, shared: shared)
-                trimMessage = shared ? "The shared session is in the folder \(dir.lastPathComponent). Ask Claude to publish it as a Claude page." : "The web viewer is in the folder \(dir.lastPathComponent). Open index.html, or put the folder on a web host."
+                try await writeWeb(to: dir)
+                trimMessage = "The web viewer is in the folder \(dir.lastPathComponent). Open index.html, or put the folder on a web host."
                 NSWorkspace.shared.activateFileViewerSelecting([dir.appendingPathComponent("index.html")])
             } catch { trimMessage = "The web viewer was not made: \(error.localizedDescription)" }
+            trimBusy = false
+        }
+    }
+
+    /// Where the shared session of a video is kept: ~/Documents/Chil Sessions/<video name>.
+    static func sessionFolder(for video: URL) -> URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first ?? FileManager.default.homeDirectoryForCurrentUser
+        let name = video.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+        return docs.appendingPathComponent("Chil Sessions", isDirectory: true).appendingPathComponent(name, isDirectory: true)
+    }
+
+    /// File > Share Session: makes the session folder, then opens Claude with a request on the clipboard to make
+    /// (or update) the shared Claude page from it. Claude cannot be driven from here; the person pastes and sends the request.
+    func shareSession() {
+        guard let video = videoURL, let side = sidecarURL, !transcript.lines.isEmpty, !trimBusy else { return }
+        let dir = AppState.sessionFolder(for: video)
+        let info = dir.appendingPathComponent("session.json")
+        var meta = (try? JSONSerialization.jsonObject(with: Data(contentsOf: info))) as? [String: Any] ?? [:]
+        let update = meta["slug"] is String
+        let a = NSAlert()
+        a.messageText = update ? "Update the shared page of this clip?" : "Share this clip as a Claude page?"
+        a.informativeText = "Chil makes a folder for the session in Documents, Chil Sessions: the video with its sound (made smaller, under 30 MB), the transcript and the stills. It then opens Claude with a request on the clipboard: paste it and send it, and Claude makes the page\(update ? " again" : ""). This needs the Claude desktop app with this Mac connected.\n\nPeople you share the page with, signed in to Claude, can watch, comment, edit lines and rename speakers. Ask Claude afterwards to write the changes back into the transcript file.\n\nThe recording is then stored by Anthropic. Check that the consent given for this recording, and your data agreement, allow that."
+        a.addButton(withTitle: update ? "Update" : "Share"); a.addButton(withTitle: "Cancel")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        trimBusy = true; trimMessage = "Making the shared session. The video is being made small enough to share."
+        Task { @MainActor in
+            do {
+                let fm = FileManager.default
+                try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                // the last export goes; session.json (which page it is) stays
+                for f in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] where f.lastPathComponent != "session.json" { try? fm.removeItem(at: f) }
+                try await writeWeb(to: dir, shared: true)
+                if let tools = toolsURL { try? fm.copyItem(at: tools.appendingPathComponent("apply_session.py"), to: dir.appendingPathComponent("apply_session.py")) }
+                meta["name"] = video.deletingPathExtension().lastPathComponent
+                meta["video"] = video.path; meta["transcript"] = side.path
+                meta["exported"] = ISO8601DateFormatter().string(from: Date())
+                meta["chil"] = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+                try JSONSerialization.data(withJSONObject: meta, options: [.prettyPrinted, .sortedKeys]).write(to: info)
+                let where_ = "~/Documents/Chil Sessions/" + dir.lastPathComponent
+                let request = update
+                    ? "Update my shared Chil session page from the folder \(where_) (use the chil-shared-session skill)."
+                    : "Make a shared Chil session page from the folder \(where_) (use the chil-shared-session skill)."
+                NSPasteboard.general.clearContents(); NSPasteboard.general.setString(request, forType: .string)
+                let claude = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.anthropic.claudefordesktop")
+                if let claude { NSWorkspace.shared.openApplication(at: claude, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil) }
+                else if let web = URL(string: "https://claude.ai/new") { NSWorkspace.shared.open(web) }
+                trimMessage = "The session is ready. \(claude != nil ? "Claude is open" : "Claude is open in the browser"): paste the request that is on the clipboard (Command-V) and send it."
+            } catch { trimMessage = "The shared session was not made: \(error.localizedDescription)" }
             trimBusy = false
         }
     }
