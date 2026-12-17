@@ -28,7 +28,16 @@ final class AppPrefs: ObservableObject {
         if let w = windows.first(where: { $0.videoURL?.standardizedFileURL == u }) { w.window?.makeKeyAndOrderFront(nil); return }
         if let h = here, h.videoURL == nil { h.open(u); return }
         if let e = windows.first(where: { $0.videoURL == nil && !$0.opening }) { e.open(u); e.window?.makeKeyAndOrderFront(nil); return }
-        if let n = newWindow { n(u) } else { pending.append(u) }
+        if let n = newWindow { n(u); return }
+        // no viewer window has appeared yet (the app was started by opening this file): ask for one through File > New Window;
+        // it takes the pending clip as it appears
+        pending.append(u)
+        DispatchQueue.main.async {
+            guard self.windows.isEmpty, !self.pending.isEmpty else { return }
+            for top in NSApp.mainMenu?.items ?? [] {
+                if let m = top.submenu, let i = m.items.firstIndex(where: { $0.title == "New Window" }) { m.performActionForItem(at: i); return }
+            }
+        }
     }
 
     /// Two soundtracks at once are rarely wanted: when one window plays, the others pause.
