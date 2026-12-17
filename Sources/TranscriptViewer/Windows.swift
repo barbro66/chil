@@ -67,7 +67,6 @@ struct ViewerWindow: View {
                 }
                 if AppPrefs.shared.newWindow == nil { AppPrefs.shared.newWindow = { openWindow(value: $0) } }
                 NSApplication.shared.activate(ignoringOtherApps: true)
-                debugLog("window appears with \(url?.path ?? "nothing") windows \(AppPrefs.shared.windows.count)")
                 if let u = url { state.open(u) }
                 else if !AppPrefs.shared.pending.isEmpty {
                     let p = AppPrefs.shared.pending; AppPrefs.shared.pending = []
@@ -99,7 +98,6 @@ struct WindowReader: NSViewRepresentable {
 /// Files opened from the Finder or with `open`: each goes to its own window.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ app: NSApplication, open urls: [URL]) {
-        debugLog("delegate open \(urls.map(\.path)) windows \(AppPrefs.shared.windows.map { $0.videoURL?.lastPathComponent ?? "empty" })")
         for u in urls where u.isFileURL { AppPrefs.shared.open(u) }
     }
 }
@@ -119,9 +117,3 @@ actor RecognitionQueue {
     }
 }
 
-/// While the window handling is being checked: notes to /tmp/chil-debug.log.
-func debugLog(_ s: String) {
-    let line = "\(Date()) \(s)\n"
-    if let h = FileHandle(forWritingAtPath: "/tmp/chil-debug.log") { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
-    else { try? line.write(toFile: "/tmp/chil-debug.log", atomically: true, encoding: .utf8) }
-}
