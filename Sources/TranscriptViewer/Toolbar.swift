@@ -10,8 +10,16 @@ struct ViewerToolbar: ToolbarContent {
             // the icon echoes a Mondada conduct line: a mark, then the arrow of a movement that goes on
             Button { s.showMondada.toggle() } label: { OnOff(title: "Mondada", text: "*-->", on: s.showMondada) }
                 .help("Mondada transcript: conduct lines and their timeline rows (Shift-Command-M)")
-            Button { s.showStills.toggle() } label: { OnOff(title: "Stills", image: "photo.on.rectangle", on: s.showStills) }
-                .help("Stills beside the transcript (Shift-Command-K)")
+            // stills: off, then small, then large, then off again
+            Button {
+                if !s.showStills { s.showStills = true; s.largeStills = false }
+                else if !s.largeStills { s.largeStills = true }
+                else { s.showStills = false; s.largeStills = false }
+            } label: {
+                OnOff(title: "Stills", image: s.showStills && s.largeStills ? "photo.fill.on.rectangle.fill" : "photo", on: s.showStills)
+            }
+            .help(!s.showStills ? "Stills beside the transcript are off. Click for small stills." :
+                  s.largeStills ? "Large stills. Click to turn the stills off." : "Small stills. Click for large stills.")
             Button { s.subtitles.toggle() } label: { OnOff(title: "Subtitles", image: "captions.bubble", on: s.subtitles) }
                 .help("Subtitles on the video (C)")
         }
