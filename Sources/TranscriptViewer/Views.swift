@@ -298,7 +298,14 @@ struct Controls: View {
         // one row where it fits, two where the side is narrow
         // one line; two only where the side is too narrow for it (the play position is in the row above)
         ViewThatFits(in: .horizontal) {
-            // playing on the left; the section marks, sound, speed and loop on the right
+            // with room to spare, the play controls sit in the middle of the row (an invisible copy of the right-hand group
+            // on the left keeps them centred); the section marks, sound, speed and loop stay on the right
+            HStack(spacing: 3) {
+                HStack(spacing: 3) { MarkButtons(); Spacer().frame(width: 8); options }.hidden().accessibilityHidden(true)
+                Spacer(minLength: 10); transport; Spacer(minLength: 10)
+                HStack(spacing: 3) { MarkButtons(); Spacer().frame(width: 8); options }
+            }
+            // less room: playing on the left, the rest on the right
             HStack(spacing: 3) { transport; Spacer(minLength: 10); MarkButtons(); Spacer().frame(width: 8); options }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 4) { transport; Spacer(minLength: 0) }
