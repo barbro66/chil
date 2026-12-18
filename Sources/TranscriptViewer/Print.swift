@@ -206,7 +206,7 @@ struct PDFPreview: NSViewRepresentable {
 
 /// File > Export Transcript: choose what goes in, see the pages, then save a PDF or print.
 struct ExportSheet: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     @Environment(\.dismiss) private var dismiss
     @State private var o = ExportOptions()
     @State private var preview: URL? = nil

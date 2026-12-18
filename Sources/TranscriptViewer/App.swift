@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 struct TranscriptViewerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @ObservedObject private var prefs = AppPrefs.shared
+    @Bindable private var prefs = AppPrefs.shared
     init() {
         UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")   // always start with one empty window, whatever was open last time
         UserDefaults.standard.set(250, forKey: "NSInitialToolTipDelay")          // tooltips after a quarter of a second, not macOS's usual second or more
@@ -30,8 +30,8 @@ struct TranscriptViewerApp: App {
 
 /// The menus act on the window in front; with no viewer window in front, its items are disabled.
 struct ChilCommands: Commands {
-    @FocusedObject private var state: AppState?
-    @ObservedObject private var prefs = AppPrefs.shared
+    @FocusedValue(\.chilState) private var state: AppState?
+    @Bindable private var prefs = AppPrefs.shared
     @Environment(\.openWindow) private var openWindow
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -72,7 +72,7 @@ struct ChilCommands: Commands {
 
 /// The View menu items for one window's state (they need bindings, so the state must be there).
 struct ViewMenu: View {
-    @ObservedObject var state: AppState
+    @Bindable var state: AppState
     var body: some View {
         Toggle("Transcript", isOn: $state.showTranscript).keyboardShortcut("t", modifiers: [.command, .shift])
         Toggle("Mondada Transcript", isOn: $state.showMondada).keyboardShortcut("m", modifiers: [.command, .shift])
@@ -92,7 +92,7 @@ struct ViewMenu: View {
 }
 
 struct EditMenu: View {
-    @ObservedObject var state: AppState
+    @Bindable var state: AppState
     var body: some View {
         Button("Copy Plain-Text Transcript") { state.copyTranscript() }.keyboardShortcut("c", modifiers: [.command, .shift])
         Button("Rename Speaker…") { state.askRename = true }.disabled(state.transcript.speakers.isEmpty || state.sidecarURL == nil || state.genRunning)
@@ -105,7 +105,7 @@ struct EditMenu: View {
 }
 
 /// Open Video: into this window when it is empty, otherwise into a new one.
-func openPanel(_ state: AppState?) {
+@MainActor func openPanel(_ state: AppState?) {
     let p = NSOpenPanel()
     p.allowedContentTypes = [.movie, .video, .mpeg4Movie, .quickTimeMovie]
     p.allowsMultipleSelection = false
@@ -116,9 +116,39 @@ func openPanel(_ state: AppState?) {
 /// Development check, used only when the environment asks for it:
 ///   TV_OPEN=<video> TV_SEEK=<seconds> TV_SNAPSHOT=<png path> TranscriptViewer
 /// opens the video, moves to the time, writes a picture of the window and a short report beside it, and quits.
-func selfTest(_ state: AppState) {
+@MainActor func selfTest(_ state: AppState) {
     let env = ProcessInfo.processInfo.environment
     guard let shot = env["TV_SNAPSHOT"] else { return }
+    if let o = env["TV_OPEN"], let n = env["TV_SCRUB"].flatMap(Int.init) {
+        // TV_SCRUB=<n>: opens the clip, then drags back and forth along it n times, 60 moves a second, as a hand scrubbing the
+        // overview bar would, and writes how long the main thread was held between moves. A stall shows as a long gap.
+        state.open(URL(fileURLWithPath: o))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+            var gaps: [Double] = [], last = Date(), k = 0
+            let total = n * 120
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { t in
+                MainActor.assumeIsolated {
+                    let now = Date(); gaps.append(now.timeIntervalSince(last)); last = now
+                    let phase = Double(k % 120) / 119, forth = (k / 120) % 2 == 0
+                    state.scrub((forth ? phase : 1 - phase) * state.duration)
+                    k += 1
+                    if k >= total {
+                        t.invalidate()
+                        state.seek(state.time)
+                        let sorted = gaps.dropFirst().sorted()
+                        let r = String(format: "moves %d  median gap %.1f ms  95%% %.1f ms  worst %.1f ms  over 100 ms: %d",
+                                       sorted.count, sorted[sorted.count / 2] * 1000, sorted[Int(Double(sorted.count) * 0.95)] * 1000,
+                                       (sorted.last ?? 0) * 1000, sorted.filter { $0 > 0.1 }.count)
+                            + "  at moves " + gaps.enumerated().filter { $0.element > 0.1 }.map { "\($0.offset) (\(Int($0.element * 1000)) ms)" }.joined(separator: ", ")
+                        try? r.write(toFile: shot + ".txt", atomically: true, encoding: .utf8)
+                        NSApplication.shared.terminate(nil)
+                    }
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+        }
+        return
+    }
     if let p = env["TV_PARSE"] {
         // TV_PARSE=<txt>: reads that transcript file as for a 60 s clip, writes what it made of it, and quits
         let t = Transcript.parse(Transcript.read(URL(fileURLWithPath: p)) ?? "", duration: 60)

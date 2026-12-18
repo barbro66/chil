@@ -76,7 +76,7 @@ extension AppState {
 }
 
 struct SettingsView: View {
-    @ObservedObject private var app = AppPrefs.shared
+    @Bindable private var app = AppPrefs.shared
     @AppStorage("maker") private var makerRaw = Maker.cli.rawValue
     @AppStorage("model.anthropic") private var modelAnthropic = ""
     @AppStorage("model.openai") private var modelOpenAI = ""

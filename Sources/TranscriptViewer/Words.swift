@@ -161,10 +161,6 @@ enum NativeWords {
 }
 
 extension AppState {
-    var genLanguage: String {
-        get { UserDefaults.standard.string(forKey: "genLanguage") ?? NativeWords.defaultLanguage }
-        set { UserDefaults.standard.set(newValue, forKey: "genLanguage"); objectWillChange.send() }
-    }
     /// Minutes for the words alone with the built-in recognition.
     var nativeMinutes: Int { max(1, Int((duration / 60 / 4).rounded(.up))) }
 

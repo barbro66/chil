@@ -95,7 +95,7 @@ extension AppState {
 
 /// Shown at the top of the transcript side: the offer to make a transcript, the progress while one is made, or what went wrong.
 struct GeneratePanel: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     func mmss(_ t: TimeInterval) -> String { String(format: "%d:%02d", Int(t) / 60, Int(t) % 60) }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -130,7 +130,7 @@ struct GeneratePanel: View {
 
 /// A strip that stays at the top of the transcript side while a transcript is being made.
 struct GenerateBar: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     func mmss(_ t: TimeInterval) -> String { String(format: "%d:%02d", Int(t) / 60, Int(t) % 60) }
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -160,21 +160,23 @@ struct GenerateBar: View {
 
 /// The choice between a Mondada transcript and the talk alone, with the time each takes.
 struct GenerateChoice: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     func mins(_ n: Int) -> String { "about \(n) \(n == 1 ? "minute" : "minutes")" }
     var body: some View {
+        @Bindable var b = s
+        let _ = s.settingsTick     // redraw when the recogniser or speaker detection changes
         VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: $s.genMondada) { Text("Mondada transcript: speakers, embodied conduct and stills").font(Th.ui(13)).foregroundStyle(Th.fg) }.toggleStyle(.checkbox)
+            Toggle(isOn: $b.genMondada) { Text("Mondada transcript: speakers, embodied conduct and stills").font(Th.ui(13)).foregroundStyle(Th.fg) }.toggleStyle(.checkbox)
                 .help("On: a language model adds speakers, embodied conduct and stills. Off: the talk only, made on this Mac.")
             Text(s.genMondada
                  ? "The words appear after \(mins(s.quickMinutes)), so you can start work. \(s.maker.who) then adds speakers, conduct and stills in the background: \(mins(s.estimateMinutes)) in all for this clip."
                  : "The talk only: the words and their times from the speech recognition in macOS, without speakers. It is made on this Mac, nothing is sent anywhere, and it takes \(mins(s.nativeMinutes)) for this clip.")
                 .font(Th.ui(13)).foregroundStyle(Th.mut).fixedSize(horizontal: false, vertical: true)
-            Picker("Speech recognition", selection: Binding(get: { Recogniser.chosen }, set: { Recogniser.chosen = $0; s.objectWillChange.send() })) {
+            Picker("Speech recognition", selection: Binding(get: { _ = s.settingsTick; return Recogniser.chosen }, set: { Recogniser.chosen = $0; s.settingsTick += 1 })) {
                 ForEach(Recogniser.allCases) { Text($0.label).tag($0) }
             }.font(Th.ui(13)).frame(maxWidth: 520, alignment: .leading)
                 .help("The speech recogniser for the words and their times: the one in macOS, or Whisper (downloaded once, then run on this Mac)")
-            Toggle(isOn: Binding(get: { SpeakerTurns.on }, set: { SpeakerTurns.on = $0; s.objectWillChange.send() })) {
+            Toggle(isOn: Binding(get: { _ = s.settingsTick; return SpeakerTurns.on }, set: { SpeakerTurns.on = $0; s.settingsTick += 1 })) {
                 Text("Tell speakers apart by voice and mark overlapping talk (on this Mac; a small download the first time)").font(Th.ui(13)).foregroundStyle(Th.fg)
             }.toggleStyle(.checkbox)
                 .help("Find who speaks when from the sound alone, on this Mac; a letter is a voice, not a person")
@@ -184,7 +186,7 @@ struct GenerateChoice: View {
                 .help("The language spoken in the clip")
             if s.genMondada {
                 Text("Advice for the Mondada transcript (optional)").font(Th.ui(13)).foregroundStyle(Th.fg).padding(.top, 4)
-                TextEditor(text: $s.genAdvice)
+                TextEditor(text: $b.genAdvice)
                     .help("Advice for the model: who is who, what to watch closely, what to leave out, terms to use")
                     .font(Th.ui(13)).frame(height: 76)
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Th.rule))
@@ -205,7 +207,7 @@ struct GenerateChoice: View {
 
 /// The question put when a video without a transcript is opened, or when a new transcript is asked for.
 struct GenerateSheet: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     @Environment(\.dismiss) var dismiss
     let replacing: Bool
     var body: some View {

@@ -195,7 +195,7 @@ struct PDFPreview: UIViewRepresentable {
 
 /// Export PDF: choose what goes in, see the pages, then share or save.
 struct ExportSheet: View {
-    @EnvironmentObject var s: PadState
+    @Environment(PadState.self) var s
     @Environment(\.dismiss) private var dismiss
     @State private var o = PadExportOptions()
     @State private var url: URL? = nil

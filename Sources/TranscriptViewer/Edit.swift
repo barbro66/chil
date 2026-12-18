@@ -74,7 +74,7 @@ extension AppState {
 }
 
 struct RenameSheet: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     @Environment(\.dismiss) var dismiss
     @State private var old = ""
     @State private var new = ""
@@ -154,7 +154,7 @@ struct RawEditor: NSViewRepresentable {
 
 /// The editor shown in place of a line of the transcript.
 struct LineEditor: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     let fit: Fit
     @State private var text = ""
     var body: some View {

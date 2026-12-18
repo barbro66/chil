@@ -144,7 +144,7 @@ extension AppState {
 
 /// The buttons for marking a section and saving it.
 struct MarkButtons: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     // short fixed labels, so that the controls stay on one line and do not move; the marks and their times show on the timelines
     var body: some View {
         Button("In") { s.markIn() }.buttonStyle(Pill(on: s.inPoint != nil, width: 26))
