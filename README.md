@@ -26,19 +26,20 @@ Status: an early version, used by a few people. Expect faults. The iPad app is n
 - Can tell speakers apart by voice and mark overlapping talk with square brackets, also on the Mac. A letter is a voice, not a person, and the words of the quieter voice in an overlap are often missing.
 - Makes a first-pass Mondada transcript (speakers, embodied conduct, stills) with a language model.
 
-## iPad version
+## iPad and iPhone version
 
-The `iPad` folder holds a separate, smaller app for the iPad. It shares the Mac app's transcript reader and waveform code, and uses the same transcript files.
+The `iPad` folder holds a separate, smaller app for the iPad, which also runs on the iPhone. It shares the Mac app's transcript reader and waveform code, and uses the same transcript files. It needs iPadOS or iOS 17 or later.
 
 - Choose a folder of clips once in the Files app; it lists the clips in it and one level down, with or without a transcript. Clips in iCloud are downloaded before they open.
-- Plays a clip beside its transcript, with stills, the whole-recording bar, the detailed timeline with the waveform and pause lengths, subtitles, zoom (pinch, or the buttons on the video) and the Mac's controls: back, loop and the loop modes, mute and speed.
+- Plays a clip beside its transcript, with stills, the whole-recording bar, the detailed timeline with the waveform and pause lengths, subtitles and zoom (pinch, or the buttons on the video).
+- Has the Mac's controls on one line, with play in the middle, and the Mac's toolbar switches for the Mondada conduct (`*-->`) and the stills (off, small, large).
 - The divider between video and transcript can be dragged, and the Video Size menu has standard, large and video-only sizes.
 - Double-tap a line to edit it; the change goes into the transcript file.
 - Exports the transcript as a PDF with its stills, with a preview, to share, print or save beside the clip.
 - Shares the session with people on the same network, as the Mac app does.
-- With a keyboard, the Mac's keys work: Space, the arrows, J, K and L, Shift-L to loop, and the rest.
+- With a keyboard, the Mac's keys work: Space, the arrows, J, K and L, Shift-L to loop, I and O to mark, and the rest.
 
-It cannot yet make transcripts, export a web viewer or trim: use the Mac app for those. There is no download for it: build it with Xcode and your own Apple developer team (see Build).
+It cannot yet make transcripts, export a web viewer or trim: use the Mac app for those. There is no download for it: build it with Xcode and your own Apple developer team (see Build, and `iPad/README.md`).
 
 ## Install
 
@@ -86,12 +87,12 @@ You need Xcode.
 
 The build is signed ad hoc and is not notarised. On another Mac, open it once, then allow it in System Settings, Privacy & Security, with Open Anyway.
 
-The iPad app: install XcodeGen (`brew install xcodegen`), run `xcodegen` in `iPad/`, open `ChilPad.xcodeproj`, choose your team under Signing, and run it on an iPad connected to the Mac.
+The iPad and iPhone app: install XcodeGen (`brew install xcodegen`), run `xcodegen` in `iPad/`, open `ChilPad.xcodeproj`, choose your team under Signing, and run it on an iPad or iPhone connected to the Mac. You need an Xcode with the iOS platform.
 
 ## Layout
 
 - `Sources/TranscriptViewer/`: the app (Swift, SwiftUI, AVFoundation).
-- `iPad/`: the iPad app. `Sources/` holds its own views and state; it also builds the Mac app's `Model.swift` (the transcript reader) and `Wave.swift` (waveform and speaker renaming).
+- `iPad/`: the iPad and iPhone app. `Sources/` holds its own views and state; it also builds the Mac app's `Model.swift` (the transcript reader) and `Wave.swift` (waveform and speaker renaming).
 - `Tools/`: the steps of the Mondada transcript. `generate.sh` runs them; `prompt.md`, `method.md` and `spec-format.md` are what the model is given; `gen.py` lays out the transcript; `agent.py` talks to a service with an API key; `webviewer.html` is the page of the web export.
 
 ## Claude Code
