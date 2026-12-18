@@ -604,7 +604,10 @@ struct TranscriptPane: View {
         .background(Th.paper)
     }
     func content(_ ft: Fit) -> some View {
-        LazyVStack(alignment: .leading, spacing: 0) {
+        // A lazy stack lays out rows only as they come into view, but with rows of very different heights (Mondada lines,
+        // stills, wrapped talk) and the transcript following the video, SwiftUI's lazy layout could keep placing rows again and
+        // again and hold the app at full speed (the beachball). A plain stack measures every row once; it is used up to 600 lines.
+        RowStack(lazy: s.transcript.lines.count > 600) {
             if s.copied { Text("Copied.").font(Th.ui(13)).foregroundStyle(Th.mut).padding(.bottom, 4) }
             if s.videoURL != nil, !s.genRunning, s.genError != nil || s.transcript.lines.isEmpty { GeneratePanel() }
             ForEach(s.transcript.lines) { l in
@@ -617,6 +620,16 @@ struct TranscriptPane: View {
             }
         }
         .padding(.top, 14).padding(.bottom, 60).padding(.horizontal, 20)
+    }
+}
+
+/// The transcript's column of rows: a plain stack, or a lazy one for very long transcripts.
+struct RowStack<Content: View>: View {
+    let lazy: Bool
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        if lazy { LazyVStack(alignment: .leading, spacing: 0, content: content) }
+        else { VStack(alignment: .leading, spacing: 0, content: content) }
     }
 }
 
