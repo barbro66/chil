@@ -298,11 +298,11 @@ struct Controls: View {
         // one row where it fits, two where the side is narrow
         // one line; two only where the side is too narrow for it (the play position is in the row above)
         ViewThatFits(in: .horizontal) {
-            // playing and the section marks on the left, sound, speed and loop on the right
-            HStack(spacing: 3) { transport; Spacer().frame(width: 8); MarkButtons(); Spacer(minLength: 10); options }
+            // playing on the left; the section marks, sound, speed and loop on the right
+            HStack(spacing: 3) { transport; Spacer(minLength: 10); MarkButtons(); Spacer().frame(width: 8); options }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 4) { transport; Spacer(minLength: 0) }
-                HStack(spacing: 4) { MarkButtons(); Spacer(minLength: 8); options }
+                HStack(spacing: 4) { Spacer(minLength: 0); MarkButtons(); Spacer().frame(width: 8); options }
             }
         }
     }
