@@ -119,6 +119,35 @@ struct EditMenu: View {
 @MainActor func selfTest(_ state: AppState) {
     let env = ProcessInfo.processInfo.environment
     guard let shot = env["TV_SNAPSHOT"] else { return }
+    if let o = env["TV_OPEN"], let n = env["TV_SCRUB"].flatMap(Int.init) {
+        // TV_SCRUB=<n>: opens the clip, then drags back and forth along it n times, 60 moves a second, as a hand scrubbing the
+        // overview bar would, and writes how long the main thread was held between moves. A stall shows as a long gap.
+        state.open(URL(fileURLWithPath: o))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+            var gaps: [Double] = [], last = Date(), k = 0
+            let total = n * 120
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { t in
+                MainActor.assumeIsolated {
+                    let now = Date(); gaps.append(now.timeIntervalSince(last)); last = now
+                    let phase = Double(k % 120) / 119, forth = (k / 120) % 2 == 0
+                    state.scrub((forth ? phase : 1 - phase) * state.duration)
+                    k += 1
+                    if k >= total {
+                        t.invalidate()
+                        state.seek(state.time)
+                        let sorted = gaps.dropFirst().sorted()
+                        let r = String(format: "moves %d  median gap %.1f ms  95%% %.1f ms  worst %.1f ms  over 100 ms: %d",
+                                       sorted.count, sorted[sorted.count / 2] * 1000, sorted[Int(Double(sorted.count) * 0.95)] * 1000,
+                                       (sorted.last ?? 0) * 1000, sorted.filter { $0 > 0.1 }.count)
+                        try? r.write(toFile: shot + ".txt", atomically: true, encoding: .utf8)
+                        NSApplication.shared.terminate(nil)
+                    }
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+        }
+        return
+    }
     if let p = env["TV_PARSE"] {
         // TV_PARSE=<txt>: reads that transcript file as for a 60 s clip, writes what it made of it, and quits
         let t = Transcript.parse(Transcript.read(URL(fileURLWithPath: p)) ?? "", duration: 60)
