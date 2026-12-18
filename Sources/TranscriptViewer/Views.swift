@@ -260,10 +260,11 @@ struct Controls: View {
         Button("−1") { s.step(-1) }.buttonStyle(Pill(width: 26)).help("Back 1 second (Left)")
         Button { s.back() } label: { Image(systemName: "backward.end.fill").font(.system(size: 11)) }.buttonStyle(Pill(square: true)).help("Back to the start of the marked section, or without one to where play started (B)")
         Button { s.toggle() } label: {
-            Image(systemName: s.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 15)).foregroundStyle(Th.fg)
-                .frame(width: 32, height: 28).background(RoundedRectangle(cornerRadius: 6).fill(Th.bg))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Th.rule, lineWidth: 1)).contentShape(Rectangle())
-        }.buttonStyle(.plain).help("Play or pause (Space)")
+            // the button used most, so twice the size of the others
+            Image(systemName: s.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 22)).foregroundStyle(Th.fg)
+                .frame(width: 56, height: 40).background(RoundedRectangle(cornerRadius: 8).fill(Th.bg))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Th.rule, lineWidth: 1)).contentShape(Rectangle())
+        }.buttonStyle(.plain).padding(.horizontal, 2).help("Play or pause (Space)")
         Button { s.loopPart() } label: { Image(systemName: "repeat").font(.system(size: 12, weight: .semibold)) }
             .buttonStyle(Pill(square: true, on: s.loop == .part)).help("Loop the marked section, or without one from where play started to here (\(s.loopKey))")
         Button("+1") { s.step(1) }.buttonStyle(Pill(width: 26)).help("Forward 1 second (Right)")
@@ -297,10 +298,11 @@ struct Controls: View {
         // one row where it fits, two where the side is narrow
         // one line; two only where the side is too narrow for it (the play position is in the row above)
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 3) { transport; Spacer().frame(width: 8); options; Spacer().frame(width: 8); MarkButtons(); Spacer(minLength: 0) }
+            // playing and the section marks on the left, sound, speed and loop on the right
+            HStack(spacing: 3) { transport; Spacer().frame(width: 8); MarkButtons(); Spacer(minLength: 10); options }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 4) { transport; Spacer(minLength: 0) }
-                HStack(spacing: 4) { options; MarkButtons(); Spacer(minLength: 0) }
+                HStack(spacing: 4) { MarkButtons(); Spacer(minLength: 8); options }
             }
         }
     }
