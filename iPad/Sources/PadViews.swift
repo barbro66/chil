@@ -610,20 +610,18 @@ struct OnOff: View {
     var image: String? = nil
     var text: String? = nil
     let on: Bool
+    // Not a Label: in an iPad toolbar a Label whose icon is not a picture shows its title instead, so the button read
+    // "Mondada" rather than *-->. The symbol or text is drawn as the button itself, and the title is given to VoiceOver.
     var body: some View {
-        Label {
-            Text(title)
-        } icon: {
-            Group {
-                if let text { Text(text).font(.system(size: 12, weight: .bold, design: .monospaced)).fixedSize() }
-                else if let image { Image(systemName: image) }
-            }
-            .foregroundStyle(on ? Th.acc : Th.mut)
-            .padding(.horizontal, 6).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 6).fill(on ? Th.acc.opacity(0.14) : Color.clear))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(on ? Th.acc.opacity(0.45) : Color.clear, lineWidth: 1))
+        Group {
+            if let text { Text(text).font(.system(size: 13, weight: .bold, design: .monospaced)).fixedSize() }
+            else if let image { Image(systemName: image) }
         }
-        .labelStyle(.iconOnly)
+        .foregroundStyle(on ? Th.acc : Th.mut)
+        .padding(.horizontal, 7).padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 7).fill(on ? Th.acc.opacity(0.14) : Color.clear))
+        .overlay(RoundedRectangle(cornerRadius: 7).stroke(on ? Th.acc.opacity(0.45) : Color.clear, lineWidth: 1))
+        .accessibilityLabel(title)
         .accessibilityValue(on ? "on" : "off")
     }
 }
