@@ -148,7 +148,10 @@ final class AppState: ObservableObject {
         watch = timer
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] ev in
             // the monitor sees the keys of every window in the app: answer only for this one
-            guard let self, self.videoURL != nil, let w = self.window, ev.window === w else { return ev }
+            guard let self, self.videoURL != nil else { return ev }
+            // if the window was never reported, the only window with a clip is this one's
+            if self.window == nil, let ew = ev.window, AppPrefs.shared.windows.filter({ $0.videoURL != nil }).count == 1 { self.window = ew }
+            guard let w = self.window, ev.window === w else { return ev }
             if ev.modifierFlags.contains(.command) || ev.modifierFlags.contains(.control) || ev.modifierFlags.contains(.option) { return ev }
             if NSApp.keyWindow?.firstResponder is NSTextView { return ev }
             let shift = ev.modifierFlags.contains(.shift)

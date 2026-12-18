@@ -106,9 +106,15 @@ struct ViewerWindow: View {
 struct WindowReader: NSViewRepresentable {
     let found: (NSWindow?) -> Void
     func makeNSView(context: Context) -> NSView { Probe(found) }
-    func updateNSView(_ v: NSView, context: Context) {}
+    // the closure from the first drawing can point at a state SwiftUI later replaces, so take the current one each time,
+    // and tell it the window again once there is one
+    func updateNSView(_ v: NSView, context: Context) {
+        guard let p = v as? Probe else { return }
+        p.found = found
+        if let w = p.window { DispatchQueue.main.async { p.found(w) } }
+    }
     final class Probe: NSView {
-        let found: (NSWindow?) -> Void
+        var found: (NSWindow?) -> Void
         init(_ f: @escaping (NSWindow?) -> Void) { found = f; super.init(frame: .zero) }
         required init?(coder: NSCoder) { nil }
         override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); let w = window; DispatchQueue.main.async { self.found(w) } }
