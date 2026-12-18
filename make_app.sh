@@ -3,8 +3,10 @@
 set -e
 cd "$(dirname "$0")"
 # UNIVERSAL=1 builds for Apple silicon and Intel Macs together (used for the disk image)
-if [ "${UNIVERSAL:-}" = 1 ]; then swift build -c release --arch arm64 --arch x86_64 2>&1; BIN=.build/apple/Products/Release/TranscriptViewer
-else swift build -c release 2>&1; BIN=.build/release/TranscriptViewer; fi
+# (the build tool says where it put the program: the folder differs between Xcode versions)
+if [ "${UNIVERSAL:-}" = 1 ]; then ARCHS="--arch arm64 --arch x86_64"; else ARCHS=""; fi
+swift build -c release $ARCHS 2>&1
+BIN="$(swift build -c release $ARCHS --show-bin-path)/TranscriptViewer"
 APP="Chil.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS"
 cp "$BIN" "$APP/Contents/MacOS/TranscriptViewer"
