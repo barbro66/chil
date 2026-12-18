@@ -148,6 +148,10 @@ final class AppState: ObservableObject {
         watch = timer
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] ev in
             // the monitor sees the keys of every window in the app: answer only for this one
+            if let self, FileManager.default.fileExists(atPath: "/tmp/chil-keys") {
+                let line = "key \(ev.keyCode) video \(self.videoURL != nil) mine \(self.window.map { String(describing: Unmanaged.passUnretained($0).toOpaque()) } ?? "nil") ev \(ev.window.map { String(describing: Unmanaged.passUnretained($0).toOpaque()) } ?? "nil") fr \(String(describing: NSApp.keyWindow?.firstResponder))\n"
+                if let h = FileHandle(forWritingAtPath: "/tmp/chil-keys") { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
+            }
             guard let self, self.videoURL != nil, let w = self.window, ev.window === w else { return ev }
             if ev.modifierFlags.contains(.command) || ev.modifierFlags.contains(.control) || ev.modifierFlags.contains(.option) { return ev }
             if NSApp.keyWindow?.firstResponder is NSTextView { return ev }
