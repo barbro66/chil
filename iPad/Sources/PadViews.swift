@@ -4,14 +4,14 @@ import UniformTypeIdentifiers
 
 @main
 struct ChilPadApp: App {
-    @ObservedObject private var s = PadState.shared
+    private let s = PadState.shared
     var body: some Scene {
         WindowGroup {
             Group {
                 if s.videoURL == nil { FolderView() } else { ViewerView() }
             }
-            .environmentObject(s)
-            .environmentObject(s.clock)      // the play position, watched only by the views that show it
+            .environment(s)
+            .environment(s.clock)      // the play position, watched only by the views that show it
             .tint(Th.acc)
         }
         .commands {
@@ -28,7 +28,7 @@ struct ChilPadApp: App {
 // MARK: the clips in the chosen folder
 
 struct FolderView: View {
-    @EnvironmentObject var s: PadState
+    @Environment(PadState.self) var s
     @State private var picking = false
     var body: some View {
         NavigationStack {
@@ -69,10 +69,11 @@ struct FolderView: View {
 // MARK: the viewer
 
 struct ViewerView: View {
-    @EnvironmentObject var s: PadState
+    @Environment(PadState.self) var s
     @State private var dragStart: CGFloat? = nil
     @Environment(\.horizontalSizeClass) private var width
     var body: some View {
+        @Bindable var b = s
         NavigationStack {
             GeometryReader { g in
                 let wide = g.size.width > g.size.height
@@ -100,9 +101,9 @@ struct ViewerView: View {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
                             Section("Video Size") { sizeButtons }
-                            Toggle("Mondada", isOn: $s.showMondada)
-                            Toggle("Stills", isOn: $s.showStills)
-                            Toggle("Large Stills", isOn: $s.largeStills).disabled(!s.showStills)
+                            Toggle("Mondada", isOn: $b.showMondada)
+                            Toggle("Stills", isOn: $b.showStills)
+                            Toggle("Large Stills", isOn: $b.largeStills).disabled(!s.showStills)
                             Button { s.showShare = true } label: { Label("Share Session…", systemImage: "person.2.fill") }
                                 .disabled(s.transcript.lines.isEmpty)
                             Button { s.showExport = true } label: { Label("Export Transcript as PDF…", systemImage: "doc.richtext") }
@@ -133,8 +134,8 @@ struct ViewerView: View {
                 }
             }
             .sheet(isPresented: Binding(get: { s.editing != nil }, set: { if !$0 { s.editing = nil } })) { EditSheet() }
-            .sheet(isPresented: $s.showShare) { ShareSheet() }
-            .fullScreenCover(isPresented: $s.showExport) { ExportSheet() }
+            .sheet(isPresented: $b.showShare) { ShareSheet() }
+            .fullScreenCover(isPresented: $b.showExport) { ExportSheet() }
             .background(KeyCommands())
         }
     }
@@ -179,7 +180,7 @@ struct ViewerView: View {
 
 /// Hidden buttons that carry the keyboard shortcuts.
 struct KeyCommands: View {
-    @EnvironmentObject var s: PadState
+    @Environment(PadState.self) var s
     var body: some View {
         ZStack {
             Button("") { s.toggle() }.keyboardShortcut(.space, modifiers: [])
@@ -220,7 +221,7 @@ struct PlayerView: UIViewRepresentable {
 
 /// The video with its zoom, subtitles and the buttons over it, as on the Mac.
 struct VideoBox: View {
-    @EnvironmentObject var s: PadState
+    @Environment(PadState.self) var s
     @State private var pinchBase: CGFloat? = nil
     @State private var panLast: CGSize = .zero
     var body: some View {
@@ -276,8 +277,8 @@ struct OverlayButton: ButtonStyle {
 }
 
 struct Controls: View {
-    @EnvironmentObject var s: PadState
-    @EnvironmentObject private var pc: PadClock
+    @Environment(PadState.self) var s
+    @Environment(PadClock.self) private var pc
     // one line, as on the Mac; where the side is too narrow it scrolls sideways rather than wrapping
     var body: some View {
         // as on the Mac: with room, the play controls in the middle and sound, speed, loop and the time on the right
@@ -321,8 +322,8 @@ struct Controls: View {
 
 /// The whole recording: extracts, talk by speaker, stills, the marked section, the loop, where play started and the playhead. Tap or drag to move.
 struct OverviewBar: View {
-    @EnvironmentObject var s: PadState
-    @EnvironmentObject private var pc: PadClock
+    @Environment(PadState.self) var s
+    @Environment(PadClock.self) private var pc
     var body: some View {
         GeometryReader { g in
             Canvas { ctx, size in
@@ -363,7 +364,7 @@ struct OverviewBar: View {
 }
 
 struct NowLine: View {
-    @EnvironmentObject var s: PadState
+    @Environment(PadState.self) var s
     var body: some View {
         if let i = s.current, s.transcript.lines.indices.contains(i) {
             let l = s.transcript.lines[i]
@@ -374,8 +375,8 @@ struct NowLine: View {
 
 /// The strip under the video: ruler, the sound with its pauses, and a row for each speaker's talk and conduct. Drag to scrub, tap to go there.
 struct StripView: View {
-    @EnvironmentObject var s: PadState
-    @EnvironmentObject private var pc: PadClock
+    @Environment(PadState.self) var s
+    @Environment(PadClock.self) private var pc
     @State private var dragFrom: Double? = nil
     let px: CGFloat = 70, labW: CGFloat = 70, rowH: CGFloat = 26
     var body: some View {
@@ -454,7 +455,7 @@ struct StripView: View {
 // MARK: the transcript
 
 struct TranscriptView: View {
-    @EnvironmentObject var s: PadState
+    @Environment(PadState.self) var s
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView([.vertical]) {
@@ -545,12 +546,13 @@ struct LineRow: View, Equatable {
 // MARK: sheets
 
 struct EditSheet: View {
-    @EnvironmentObject var s: PadState
+    @Environment(PadState.self) var s
     var body: some View {
+        @Bindable var b = s
         NavigationStack {
             VStack(alignment: .leading, spacing: 8) {
                 Text("The line as it stands in the transcript file. Keep the columns: conduct marks line up with the talk above.").font(Th.ui(14)).foregroundStyle(Th.mut)
-                TextEditor(text: $s.editText)
+                TextEditor(text: $b.editText)
                     .font(Th.mono(14))
                     .autocorrectionDisabled().textInputAutocapitalization(.never)
                     .scrollContentBackground(.hidden).background(Th.panel)
@@ -567,7 +569,7 @@ struct EditSheet: View {
 }
 
 struct ShareSheet: View {
-    @EnvironmentObject var s: PadState
+    @Environment(PadState.self) var s
     @Environment(\.dismiss) var dismiss
     @State private var copied = false
     var body: some View {

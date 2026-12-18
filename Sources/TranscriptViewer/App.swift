@@ -105,7 +105,7 @@ struct EditMenu: View {
 }
 
 /// Open Video: into this window when it is empty, otherwise into a new one.
-func openPanel(_ state: AppState?) {
+@MainActor func openPanel(_ state: AppState?) {
     let p = NSOpenPanel()
     p.allowedContentTypes = [.movie, .video, .mpeg4Movie, .quickTimeMovie]
     p.allowsMultipleSelection = false
@@ -116,7 +116,7 @@ func openPanel(_ state: AppState?) {
 /// Development check, used only when the environment asks for it:
 ///   TV_OPEN=<video> TV_SEEK=<seconds> TV_SNAPSHOT=<png path> TranscriptViewer
 /// opens the video, moves to the time, writes a picture of the window and a short report beside it, and quits.
-func selfTest(_ state: AppState) {
+@MainActor func selfTest(_ state: AppState) {
     let env = ProcessInfo.processInfo.environment
     guard let shot = env["TV_SNAPSHOT"] else { return }
     if let p = env["TV_PARSE"] {

@@ -3,66 +3,66 @@ import AVFoundation
 import UIKit
 
 /// The play position, kept apart so that only the views that show it are drawn again as the video plays.
-final class PadClock: ObservableObject { @Published var t: Double = 0 }
+@MainActor @Observable final class PadClock { var t: Double = 0 }
 
-@MainActor final class PadState: ObservableObject {
+@MainActor @Observable final class PadState {
     static let shared = PadState()
     let player = AVPlayer()
     let clock = PadClock()
 
     // the folder the person gave Chil, and the clips in it
-    @Published var folder: URL?
-    @Published var videos: [URL] = []
+    var folder: URL?
+    var videos: [URL] = []
     // the open clip
-    @Published var videoURL: URL?
-    @Published var sidecar: URL?
-    @Published var transcript = Transcript() { didSet { transcriptRev += 1 } }
-    @Published var duration: Double = 0
-    @Published var videoSize = CGSize(width: 16, height: 9)
-    @Published var playing = false
-    @Published var current: Int? = nil
-    @Published var follow = true
-    @Published var showMondada = true
-    @Published var showStills = true
-    @Published var largeStills = false            // the Stills button steps through off, small and large
+    var videoURL: URL?
+    var sidecar: URL?
+    var transcript = Transcript() { didSet { if transcript != oldValue { transcriptRev += 1 } } }
+    var duration: Double = 0
+    var videoSize = CGSize(width: 16, height: 9)
+    var playing = false
+    var current: Int? = nil
+    var follow = true
+    var showMondada = true
+    var showStills = true
+    var largeStills = false            // the Stills button steps through off, small and large
     private(set) var transcriptRev = 0            // goes up with each new transcript, so that a line can tell its text changed
-    @Published var wave: [Float] = []
+    var wave: [Float] = []
     var pauses: [(Double, Double)] = []
-    @Published var stills: [Int: UIImage] = [:]
-    @Published var message: String? = nil
+    var stills: [Int: UIImage] = [:]
+    var message: String? = nil
     // editing
-    @Published var editing: Int? = nil          // index of the line being edited
-    @Published var editText = ""
+    var editing: Int? = nil          // index of the line being edited
+    var editText = ""
     var editOld: [String] = []
     var editStart = 0
     // the Mac's controls
-    @Published var loop: LoopMode = .off
-    @Published var loopWindow: ClosedRange<Double>? = nil
-    @Published var playStart: Double = 0
-    @Published var inPoint: Double? = nil
-    @Published var outPoint: Double? = nil
-    @Published var muted = false
-    @Published var subtitles = false
-    @Published var zoom: CGFloat = 1
-    @Published var cx: CGFloat = 0.5
-    @Published var cy: CGFloat = 0.5
-    @Published var split: CGFloat = (UserDefaults.standard.object(forKey: "split") as? CGFloat) ?? 0.45 { didSet { UserDefaults.standard.set(split, forKey: "split") } }
-    @Published var trimBusy = false
+    var loop: LoopMode = .off
+    var loopWindow: ClosedRange<Double>? = nil
+    var playStart: Double = 0
+    var inPoint: Double? = nil
+    var outPoint: Double? = nil
+    var muted = false
+    var subtitles = false
+    var zoom: CGFloat = 1
+    var cx: CGFloat = 0.5
+    var cy: CGFloat = 0.5
+    var split: CGFloat = (UserDefaults.standard.object(forKey: "split") as? CGFloat) ?? 0.45 { didSet { UserDefaults.standard.set(split, forKey: "split") } }
+    var trimBusy = false
     // sharing
     var server: PadServer?
     var shareStills: [Int: String] = [:]
-    @Published var shareLinks: [String] = []
-    @Published var shareViewers = 0
-    @Published var sharePreparing = false
-    @Published var shareError: String? = nil
-    @Published var showShare = false
-    @Published var showExport = false
+    var shareLinks: [String] = []
+    var shareViewers = 0
+    var sharePreparing = false
+    var shareError: String? = nil
+    var showShare = false
+    var showExport = false
 
-    private var timeObs: Any?
-    private var stamp: Date?
-    private var poll: Timer?
-    private var waveTask: Task<Void, Never>?
-    private var stillTask: Task<Void, Never>?
+    @ObservationIgnored private var timeObs: Any?
+    @ObservationIgnored private var stamp: Date?
+    @ObservationIgnored private var poll: Timer?
+    @ObservationIgnored private var waveTask: Task<Void, Never>?
+    @ObservationIgnored private var stillTask: Task<Void, Never>?
     private var rate: Float = 1
 
     init() {
@@ -280,8 +280,8 @@ final class PadClock: ObservableObject { @Published var t: Double = 0 }
         let i = transcript.index(at: tt); if i != current { current = i }
     }
     // One seek at a time: while one is under way only the latest wanted time is kept, so a fast drag does not queue up seeks.
-    private var seeking = false
-    private var chaseTarget: Double? = nil
+    @ObservationIgnored private var seeking = false
+    @ObservationIgnored private var chaseTarget: Double? = nil
     private func chase(_ t: Double) {
         chaseTarget = t
         guard !seeking else { return }
