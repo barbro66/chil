@@ -357,6 +357,7 @@ struct OverviewBar: View {
 /// The playhead stays in place and the strip moves under it. Drag to scrub.
 struct Timeline: View {
     @EnvironmentObject var s: AppState
+    @EnvironmentObject private var filmTick: FilmTick         // draws this view again as thumbnails arrive
     @EnvironmentObject private var playClock: PlayClock      // draws this view again as the video plays
     @State private var dragFrom: Double? = nil
     @State private var width: CGFloat = 0
@@ -375,7 +376,7 @@ struct Timeline: View {
     var body: some View {
         Canvas { ctx, size in
             let filmH = Timeline.filmHeight(s)
-            let _ = s.filmVersion
+            let _ = filmTick.version
             let head = labW + (size.width - labW) * 0.35
             let now = s.time
             let x: (Double) -> CGFloat = { head + CGFloat($0 - now) * px }
@@ -538,7 +539,7 @@ struct NowPanel: View {
 
 // MARK: transcript
 
-struct Fit { var gutter: CGFloat; var size: CGFloat; var cols: Int; var narrow = false }   // cols: characters of talk on one row; narrow: no time column
+struct Fit: Equatable { var gutter: CGFloat; var size: CGFloat; var cols: Int; var narrow = false }   // cols: characters of talk on one row; narrow: no time column
 
 /// Where the current line sits in the transcript's visible area.
 struct CurrentRow: Equatable { var id: Int; var minY: CGFloat; var maxY: CGFloat }
@@ -611,7 +612,10 @@ struct TranscriptPane: View {
             if s.copied { Text("Copied.").font(Th.ui(13)).foregroundStyle(Th.mut).padding(.bottom, 4) }
             if s.videoURL != nil, !s.genRunning, s.genError != nil || s.transcript.lines.isEmpty { GeneratePanel() }
             ForEach(s.transcript.lines) { l in
-                LineRow(line: l, isCurrent: s.current == l.id, fit: ft).id(l.id)
+                // each row is told exactly what it shows, and redrawn only when that changes (see LineRow)
+                LineRow(s: s, line: l, isCurrent: s.current == l.id, fit: ft, mondada: s.showMondada, translation: s.showTranslation,
+                        editing: s.editing == l.id, stills: l.figs.compactMap { s.transcript.stills[$0] }, rev: s.transcriptRev)
+                    .equatable().id(l.id)
             }
             if !s.transcript.header.isEmpty {
                 Rectangle().fill(Th.rule).frame(height: 1).padding(.top, 36)
@@ -683,16 +687,28 @@ func wrapWords(_ s: String, cols: Int) -> [String] {
     return out
 }
 
-struct LineRow: View {
-    @EnvironmentObject var s: AppState
+/// One line of the transcript. It does not watch the window's state: every change to that (the play position, the current
+/// line, a thumbnail arriving) would otherwise redraw every line, and on a long Mondada transcript that held the app during a
+/// scrub. It is redrawn when its own inputs change, as compared below.
+struct LineRow: View, Equatable {
+    let s: AppState                       // for what a click does; not watched
     let line: TLine
     let isCurrent: Bool
     let fit: Fit
+    let mondada: Bool
+    let translation: Bool
+    let editing: Bool
+    let stills: [Still]
+    let rev: Int                          // the transcript's revision: a new one may have changed this line's text
+    static func == (a: LineRow, b: LineRow) -> Bool {
+        a.line.id == b.line.id && a.rev == b.rev && a.isCurrent == b.isCurrent && a.fit == b.fit && a.mondada == b.mondada
+            && a.translation == b.translation && a.editing == b.editing && a.stills.map(\.id) == b.stills.map(\.id)
+    }
     @State private var hover = false
     func pad(_ t: String, _ n: Int) -> String { t.count >= n ? t : t + String(repeating: " ", count: n - t.count) }
     func lead(_ t: String, _ n: Int) -> String { t.count >= n ? t : String(repeating: " ", count: n - t.count) + t }
     var parts: [(talk: String, rows: [TierRow])] {
-        wrapLine(talk: s.showMondada ? line.talk : line.plainTalk, rows: s.showMondada ? line.rows : [], cols: fit.cols)
+        wrapLine(talk: mondada ? line.talk : line.plainTalk, rows: mondada ? line.rows : [], cols: fit.cols)
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -700,13 +716,11 @@ struct LineRow: View {
                 (Text(h).font(Th.ui(15, .semibold)).foregroundColor(Th.fg) + Text(" " + line.headingSpan).font(Th.ui(15)).foregroundColor(Th.mut))
                     .padding(.leading, fit.gutter + 16).padding(.top, 26).padding(.bottom, 8)
             }
-            if s.editing == line.id { LineEditor(fit: fit) } else {
+            if editing { LineEditor(fit: fit) } else {
             HStack(alignment: .top, spacing: 10) {
                 if fit.gutter > 0 {
                     VStack(alignment: .trailing, spacing: 4) {
-                        ForEach(line.figs, id: \.self) { n in
-                            if let st = s.transcript.stills[n] { ThumbView(still: st, width: fit.gutter - 4) }
-                        }
+                        ForEach(stills) { st in ThumbView(s: s, still: st, width: fit.gutter - 4) }
                     }.frame(width: fit.gutter, alignment: .trailing)
                 }
                 VStack(alignment: .leading, spacing: fit.size * 0.38 - 2.5) {
@@ -721,7 +735,7 @@ struct LineRow: View {
                         ForEach(Array(p.rows.filter { Transcript.glossLabels.contains($0.who) }.enumerated()), id: \.offset) { _, r in
                             Text(String(repeating: " ", count: fit.narrow ? 4 : 12) + pad(r.who, 6) + r.text).foregroundColor(Th.tier)
                         }
-                        if k == parts.count - 1, s.showTranslation, !line.translation.isEmpty {
+                        if k == parts.count - 1, translation, !line.translation.isEmpty {
                             ForEach(Array(wrapWords(line.translation, cols: fit.cols).enumerated()), id: \.offset) { _, row in
                                 Text(String(repeating: " ", count: fit.narrow ? 10 : 18) + row).font(Font.custom("Menlo-Italic", size: fit.size)).foregroundColor(Th.fg)
                             }
@@ -752,7 +766,7 @@ struct LineRow: View {
 }
 
 struct ThumbView: View {
-    @EnvironmentObject var s: AppState
+    let s: AppState                       // for clicks and the picture cache; not watched
     let still: Still
     let width: CGFloat
     @State private var img: NSImage? = nil

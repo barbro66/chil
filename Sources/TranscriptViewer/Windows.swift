@@ -65,6 +65,7 @@ struct ViewerWindow: View {
             .environmentObject(state)
             .environmentObject(state.playClock)
             .environmentObject(state.slowClock)
+            .environmentObject(state.filmTick)
             .frame(minWidth: 960, minHeight: 640)
             .navigationTitle(state.windowTitle)
             .toolbar { if state.videoURL != nil { ViewerToolbar(s: state, showKeys: $showKeys) } }

@@ -13,6 +13,16 @@ enum LoopMode: String, CaseIterable, Identifiable {
 }
 
 class Clock: ObservableObject { @Published var time: Double = 0 }
+/// Pictures for the thumbnail timeline have arrived; at most ten redraws a second however many arrive.
+final class FilmTick: ObservableObject {
+    @Published private(set) var version = 0
+    private var queued = false
+    func bump() {
+        guard !queued else { return }
+        queued = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.queued = false; self.version += 1 }
+    }
+}
 /// The two clocks are told apart by type, so that each window can hand its own to its views through the environment.
 final class PlayClock: Clock {}
 final class SlowClock: Clock {}
@@ -25,7 +35,8 @@ final class AppState: ObservableObject {
     var opening = false                        // a clip is being opened in this window
     @Published var videoURL: URL?
     @Published var sidecarURL: URL?
-    @Published var transcript = Transcript()
+    @Published var transcript = Transcript() { didSet { transcriptRev += 1 } }
+    private(set) var transcriptRev = 0         // goes up with every new transcript, so that a line can tell its text has changed
     /// The play position changes 30 times a second. It lives in an object of its own, so that only the views that show the
     /// position are drawn again at that rate; the transcript is drawn again only when the current line changes.
     let playClock = PlayClock()
@@ -77,7 +88,9 @@ final class AppState: ObservableObject {
     @Published var askShare = false
     @Published var sharePreparing = false
     @Published var shareError: String? = nil
-    @Published var filmVersion = 0            // goes up when a new picture for the thumbnail timeline is ready
+    /// Goes up when new pictures for the thumbnail timeline are ready. Its own object, seen only by the timeline: as part
+    /// of the window's state, each picture redrew the whole window, and a scrub brings dozens of them.
+    let filmTick = FilmTick()
     let film = FilmCache()
     /// Off: the transcript side is hidden and the video side has the whole window (View > Transcript).
     @Published var showTranscript: Bool = (UserDefaults.standard.object(forKey: "showTranscript") as? Bool) ?? true { didSet { UserDefaults.standard.set(showTranscript, forKey: "showTranscript") } }
@@ -284,7 +297,7 @@ final class AppState: ObservableObject {
             self.videoSize = size
             self.player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
             self.thumbs.setAsset(asset)
-            self.film.setAsset(asset) { [weak self] in self?.filmVersion += 1 }
+            self.film.setAsset(asset) { [weak self] in self?.filmTick.bump() }
             self.waveTask?.cancel(); self.wave = []; self.wavePauses = []
             self.waveTask = Task.detached(priority: .utility) { [weak self] in
                 let v = await Wave.levels(video: url)
