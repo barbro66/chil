@@ -20,6 +20,7 @@ enum Th {
     static let b3 = dyn(0xd9e6d8, 0x2f4330)
     static let b4 = dyn(0xe6e6e6, 0x3a3a3a)
     static let panel = dyn(0xf6f6f6, 0x1f1f1f)
+    static let paper = dyn(0xfcf6dc, 0x211e14)     // the transcript's page: a pale yellow, as on the Mac
     static let speakers = [dyn(0xc4661f, 0xe0934f), dyn(0x3b5b8c, 0x86a6d6), dyn(0x4f8a50, 0x86c287), dyn(0x7a4a99, 0xb894d1), dyn(0x8a7a1f, 0xd1c16a), dyn(0x2e8a8a, 0x7fcfcf)]
     static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { Font.custom("Helvetica Neue", size: size).weight(weight) }
     static func mono(_ size: CGFloat) -> Font { Font.custom("Menlo", size: size) }

@@ -16,7 +16,7 @@ final class PadClock: ObservableObject { @Published var t: Double = 0 }
     // the open clip
     @Published var videoURL: URL?
     @Published var sidecar: URL?
-    @Published var transcript = Transcript()
+    @Published var transcript = Transcript() { didSet { transcriptRev += 1 } }
     @Published var duration: Double = 0
     @Published var videoSize = CGSize(width: 16, height: 9)
     @Published var playing = false
@@ -24,6 +24,8 @@ final class PadClock: ObservableObject { @Published var t: Double = 0 }
     @Published var follow = true
     @Published var showMondada = true
     @Published var showStills = true
+    @Published var largeStills = false            // the Stills button steps through off, small and large
+    private(set) var transcriptRev = 0            // goes up with each new transcript, so that a line can tell its text changed
     @Published var wave: [Float] = []
     var pauses: [(Double, Double)] = []
     @Published var stills: [Int: UIImage] = [:]
@@ -264,15 +266,40 @@ final class PadClock: ObservableObject { @Published var t: Double = 0 }
     func seek(_ t: Double, keepLoop: Bool = false, mark doMark: Bool = true) {
         let tt = min(max(0, t), max(0, duration))
         if doMark { mark(tt) }
-        player.seek(to: CMTime(seconds: tt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-        clock.t = tt; current = transcript.index(at: tt)
+        chase(tt)
+        clock.t = tt
+        let i = transcript.index(at: tt); if i != current { current = i }
         if !keepLoop { setLoopWindow(at: tt) }
+    }
+    /// While a bar is dragged only the picture, the playhead and the current line follow; where play started and the loop
+    /// are set when the drag ends (seek). Changing those redraws much of the screen, too often for a drag.
+    func scrub(_ t: Double) {
+        let tt = min(max(0, t), max(0, duration))
+        chase(tt)
+        clock.t = tt
+        let i = transcript.index(at: tt); if i != current { current = i }
+    }
+    // One seek at a time: while one is under way only the latest wanted time is kept, so a fast drag does not queue up seeks.
+    private var seeking = false
+    private var chaseTarget: Double? = nil
+    private func chase(_ t: Double) {
+        chaseTarget = t
+        guard !seeking else { return }
+        seeking = true
+        seekNext()
+    }
+    private func seekNext() {
+        guard let t = chaseTarget else { seeking = false; return }
+        chaseTarget = nil
+        player.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            DispatchQueue.main.async { self?.seekNext() }
+        }
     }
     func step(_ d: Double) { seek(time + d) }
     func frame(_ n: Int) { player.pause(); player.currentItem?.step(byCount: n) }
     func seekLine(_ i: Int) { guard transcript.lines.indices.contains(i) else { return }; seek(transcript.lines[i].t0 + 0.001) }
     func playLine(_ i: Int) { seekLine(i); player.rate = rate }
-    func mark(_ t: Double) { playStart = min(max(0, t), max(0, duration)) }
+    func mark(_ t: Double) { let v = min(max(0, t), max(0, duration)); if v != playStart { playStart = v } }
     /// The marked section, when both ends are set and it has some length.
     var selection: ClosedRange<Double>? {
         guard let a = inPoint, let b = outPoint, b - a >= 0.2 else { return nil }
@@ -295,7 +322,7 @@ final class PadClock: ObservableObject { @Published var t: Double = 0 }
     func setLoop(_ m: LoopMode) { if m == .part { loopPart() } else { loop = m; loopWindow = nil; setLoopWindow(at: time) } }
     func setLoopWindow(at t: Double) {
         switch loop {
-        case .off: loopWindow = nil
+        case .off: if loopWindow != nil { loopWindow = nil }
         case .part:
             if let w = loopWindow, t >= w.lowerBound - 0.05, t <= w.upperBound + 0.05 { return }
             loop = .off; loopWindow = nil

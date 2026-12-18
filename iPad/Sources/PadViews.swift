@@ -11,6 +11,7 @@ struct ChilPadApp: App {
                 if s.videoURL == nil { FolderView() } else { ViewerView() }
             }
             .environmentObject(s)
+            .environmentObject(s.clock)      // the play position, watched only by the views that show it
             .tint(Th.acc)
         }
         .commands {
@@ -101,6 +102,7 @@ struct ViewerView: View {
                             Section("Video Size") { sizeButtons }
                             Toggle("Mondada", isOn: $s.showMondada)
                             Toggle("Stills", isOn: $s.showStills)
+                            Toggle("Large Stills", isOn: $s.largeStills).disabled(!s.showStills)
                             Button { s.showShare = true } label: { Label("Share Session…", systemImage: "person.2.fill") }
                                 .disabled(s.transcript.lines.isEmpty)
                             Button { s.showExport = true } label: { Label("Export Transcript as PDF…", systemImage: "doc.richtext") }
@@ -114,8 +116,17 @@ struct ViewerView: View {
                         Button("Large Video") { withAnimation { s.split = 0.72 } }
                         Button("Video Only") { withAnimation { s.split = 0.97 } }
                     } label: { Label("Video Size", systemImage: "rectangle.split.2x1") }
-                    Toggle(isOn: $s.showMondada) { Text("Mondada") }.toggleStyle(.button)
-                    Toggle(isOn: $s.showStills) { Text("Stills") }.toggleStyle(.button)
+                    // the Mondada icon echoes a conduct line: a mark, then the arrow of a movement that goes on
+                    Button { s.showMondada.toggle() } label: { OnOff(title: "Mondada", text: "*-->", on: s.showMondada) }
+                    // stills: off, then small, then large, then off again
+                    Button {
+                        if !s.showStills { s.showStills = true; s.largeStills = false }
+                        else if !s.largeStills { s.largeStills = true }
+                        else { s.showStills = false; s.largeStills = false }
+                    } label: {
+                        OnOff(title: s.largeStills && s.showStills ? "Large Stills" : "Stills",
+                              image: s.showStills && s.largeStills ? "photo.fill.on.rectangle.fill" : "photo", on: s.showStills)
+                    }
                     Button { s.showShare = true } label: { Label("Share", systemImage: "person.2.fill").foregroundStyle(s.server != nil ? Th.acc : Th.fg) }
                         .disabled(s.transcript.lines.isEmpty)
                 }
@@ -266,36 +277,52 @@ struct OverlayButton: ButtonStyle {
 
 struct Controls: View {
     @EnvironmentObject var s: PadState
-    @ObservedObject private var pc = PadState.shared.clock
+    @EnvironmentObject private var pc: PadClock
     // one line, as on the Mac; where the side is too narrow it scrolls sideways rather than wrapping
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        // as on the Mac: with room, the play controls in the middle and sound, speed, loop and the time on the right
+        // (an invisible copy of the right-hand group on the left keeps the middle centred); with less, one line that scrolls
+        ViewThatFits(in: .horizontal) {
             HStack(spacing: 4) {
-                Button("−5s") { s.step(-5) }.buttonStyle(Pill())
-                Button("−1s") { s.step(-1) }.buttonStyle(Pill())
-                Button { s.back() } label: { Image(systemName: "backward.end.fill") }.buttonStyle(Pill())
-                Button { s.toggle() } label: {
-                    Image(systemName: s.playing ? "pause.fill" : "play.fill").font(.system(size: 16)).foregroundStyle(Th.bg)
-                        .frame(width: 40, height: 40).background(Circle().fill(Th.acc)).contentShape(Circle())
-                }.buttonStyle(.plain)
-                Button { s.loopPart() } label: { Image(systemName: "repeat") }.buttonStyle(Pill(on: s.loop == .part))
-                Button("+1s") { s.step(1) }.buttonStyle(Pill())
-                Button("+5s") { s.step(5) }.buttonStyle(Pill())
-                Button { s.setMuted(!s.muted) } label: { Image(systemName: s.muted ? "speaker.slash.fill" : "speaker.wave.2.fill") }.buttonStyle(Pill(on: s.muted))
-                Menu { ForEach([Float(0.25), 0.5, 1], id: \.self) { r in Button(rateLabel(r)) { s.setRate(r) } } } label: { Text(rateLabel(s.currentRate)) }.buttonStyle(Pill())
-                Menu { ForEach(LoopMode.allCases.filter { $0 != .part || s.loop == .part }) { m in Button(m.rawValue) { s.setLoop(m) } } } label: { Text(loopLabel) }.buttonStyle(Pill(on: s.loop != .off))
-                Text(clock(pc.t, decimals: 2)).font(Th.mono(14)).monospacedDigit().foregroundStyle(Th.fg).padding(.leading, 4).fixedSize()
+                right.hidden().accessibilityHidden(true)
+                Spacer(minLength: 10); transport; Spacer(minLength: 10)
+                right
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) { transport; Spacer(minLength: 12); right }
             }
         }
     }
+    @ViewBuilder var transport: some View {
+        Button("−5") { s.step(-5) }.buttonStyle(Pill())
+        Button("−1") { s.step(-1) }.buttonStyle(Pill())
+        Button { s.back() } label: { Image(systemName: "backward.end.fill") }.buttonStyle(Pill())
+        // the button used most, so twice the size of the others
+        Button { s.toggle() } label: {
+            Image(systemName: s.playing ? "pause.fill" : "play.fill").font(.system(size: 24)).foregroundStyle(Th.fg)
+                .frame(width: 68, height: 48).background(RoundedRectangle(cornerRadius: 10).fill(Th.bg))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Th.rule, lineWidth: 1)).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        Button { s.loopPart() } label: { Image(systemName: "repeat") }.buttonStyle(Pill(on: s.loop == .part))
+        Button("+1") { s.step(1) }.buttonStyle(Pill())
+        Button("+5") { s.step(5) }.buttonStyle(Pill())
+    }
+    @ViewBuilder var right: some View {
+        HStack(spacing: 4) {
+            Button { s.setMuted(!s.muted) } label: { Image(systemName: s.muted ? "speaker.slash.fill" : "speaker.wave.2.fill") }.buttonStyle(Pill(on: s.muted))
+            Menu { ForEach([Float(0.25), 0.5, 1], id: \.self) { r in Button(rateLabel(r)) { s.setRate(r) } } } label: { Text(rateLabel(s.currentRate)) }.buttonStyle(Pill())
+            Menu { ForEach(LoopMode.allCases.filter { $0 != .part || s.loop == .part }) { m in Button(m.rawValue) { s.setLoop(m) } } } label: { Text(loopLabel) }.buttonStyle(Pill(on: s.loop != .off))
+            Text(clock(pc.t, decimals: 2)).font(Th.mono(14)).monospacedDigit().foregroundStyle(Th.fg).padding(.leading, 4).fixedSize()
+        }
+    }
     func rateLabel(_ r: Float) -> String { r == 1 ? "1x" : "\(r)x" }
-    var loopLabel: String { [LoopMode.off: "no loop", .line: "line", .s1: "1 s", .s2: "2 s", .s5: "5 s", .part: "part"][s.loop] ?? "loop" }
+    var loopLabel: String { [LoopMode.off: "No loop", .line: "Line", .s1: "1 s", .s2: "2 s", .s5: "5 s", .part: "Part"][s.loop] ?? "Loop" }
 }
 
 /// The whole recording: extracts, talk by speaker, stills, the marked section, the loop, where play started and the playhead. Tap or drag to move.
 struct OverviewBar: View {
     @EnvironmentObject var s: PadState
-    @ObservedObject private var pc = PadState.shared.clock
+    @EnvironmentObject private var pc: PadClock
     var body: some View {
         GeometryReader { g in
             Canvas { ctx, size in
@@ -326,8 +353,10 @@ struct OverviewBar: View {
             }
             .overlay(Rectangle().stroke(Th.rule, lineWidth: 1))
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { v in
-                s.seek(Double(min(max(0, v.location.x / max(1, g.size.width)), 1)) * s.duration)
+            .gesture(DragGesture(minimumDistance: 0)
+                .onEnded { v in s.seek(Double(min(max(0, v.location.x / max(1, g.size.width)), 1)) * s.duration) }
+                .onChanged { v in
+                s.scrub(Double(min(max(0, v.location.x / max(1, g.size.width)), 1)) * s.duration)
             })
         }
     }
@@ -346,7 +375,7 @@ struct NowLine: View {
 /// The strip under the video: ruler, the sound with its pauses, and a row for each speaker's talk and conduct. Drag to scrub, tap to go there.
 struct StripView: View {
     @EnvironmentObject var s: PadState
-    @ObservedObject private var pc = PadState.shared.clock
+    @EnvironmentObject private var pc: PadClock
     @State private var dragFrom: Double? = nil
     let px: CGFloat = 70, labW: CGFloat = 70, rowH: CGFloat = 26
     var body: some View {
@@ -407,12 +436,14 @@ struct StripView: View {
                 .onChanged { v in
                     if dragFrom == nil, abs(v.translation.width) < 4 { return }
                     if dragFrom == nil { dragFrom = pc.t; s.player.pause() }
-                    s.seek((dragFrom ?? 0) - Double(v.translation.width / px))
+                    s.scrub((dragFrom ?? 0) - Double(v.translation.width / px))
                 }
                 .onEnded { v in
                     if dragFrom == nil, v.startLocation.x > labW {
                         let head = labW + (g.size.width - labW) * 0.35
                         s.seek(pc.t + Double((v.startLocation.x - head) / px))
+                    } else if let from = dragFrom {
+                        s.seek(from - Double(v.translation.width / px))
                     }
                     dragFrom = nil
                 })
@@ -434,7 +465,9 @@ struct TranscriptView: View {
                                 Text(h).font(Th.ui(16, .semibold)); Text(l.headingSpan).font(Th.ui(14)).foregroundStyle(Th.mut)
                             }.padding(.top, 18).padding(.bottom, 4)
                         }
-                        LineRow(i: i, line: l).id(l.id)
+                        // each row is told what it shows and redrawn only when that changes (see LineRow)
+                        LineRow(s: s, i: i, line: l, cur: s.current == i, mondada: s.showMondada, stills: s.showStills,
+                                large: s.largeStills, pictures: l.figs.compactMap { s.stills[$0] }, rev: s.transcriptRev).equatable().id(l.id)
                     }
                     if !s.transcript.header.isEmpty {
                         Text(s.transcript.header).font(Th.ui(13)).foregroundStyle(Th.mut).padding(.top, 30)
@@ -446,24 +479,35 @@ struct TranscriptView: View {
                 withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(s.transcript.lines[c].id, anchor: UnitPoint(x: 0, y: 0.25)) }
             }
         }
-        .background(Th.bg)
+        .background(Th.paper)
     }
 }
 
-struct LineRow: View {
-    @EnvironmentObject var s: PadState
+/// One line of the transcript. It does not watch the shared state, which changes with every move of the play position and
+/// would redraw every line; it is redrawn only when its own inputs change.
+struct LineRow: View, Equatable {
+    let s: PadState                  // for what a tap does; not watched
     let i: Int
     let line: TLine
+    let cur: Bool
+    let mondada: Bool
+    let stills: Bool
+    let large: Bool
+    let pictures: [UIImage]
+    let rev: Int
+    static func == (a: LineRow, b: LineRow) -> Bool {
+        a.i == b.i && a.rev == b.rev && a.cur == b.cur && a.mondada == b.mondada && a.stills == b.stills && a.large == b.large
+            && a.pictures.count == b.pictures.count && zip(a.pictures, b.pictures).allSatisfy { $0 === $1 }
+    }
     var body: some View {
-        let cur = s.current == i
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 1) {
                         (Text(clock(line.t0, decimals: 1)).foregroundColor(Th.mut) + Text("  \(line.num)  ").foregroundColor(Th.mut)
                          + Text(line.spk.padding(toLength: max(6, line.spk.count + 1), withPad: " ", startingAt: 0)).foregroundColor(s.colour(line.spk))
-                         + Text(s.showMondada ? line.talk : (line.plainTalk.isEmpty ? line.talk : line.plainTalk)).bold().foregroundColor(Th.fg))
-                        if s.showMondada {
+                         + Text(mondada ? line.talk : (line.plainTalk.isEmpty ? line.talk : line.plainTalk)).bold().foregroundColor(Th.fg))
+                        if mondada {
                             ForEach(Array(line.rows.enumerated()), id: \.offset) { _, r in
                                 Text(String(repeating: " ", count: 12) + r.who.padding(toLength: 6, withPad: " ", startingAt: 0) + r.text).foregroundColor(Th.tier)
                             }
@@ -472,11 +516,11 @@ struct LineRow: View {
                     }.font(Th.mono(13.5)).fixedSize()
                 }
             }
-            if s.showStills, !line.figs.isEmpty {
+            if stills, !line.figs.isEmpty {
                 VStack(spacing: 4) {
                     ForEach(line.figs, id: \.self) { f in
                         if let img = s.stills[f] {
-                            Image(uiImage: img).resizable().scaledToFit().frame(width: 150)
+                            Image(uiImage: img).resizable().scaledToFit().frame(width: large ? 260 : 150)
                                 .overlay(Rectangle().stroke(Th.rule))
                                 .onTapGesture(count: 2) { s.player.pause(); if let st = s.transcript.stills[f] { s.zoomOn(st) } }
                                 .onTapGesture { s.player.pause(); if let st = s.transcript.stills[f] { s.seek(st.t) } }
@@ -554,5 +598,30 @@ struct ShareSheet: View {
             .navigationTitle("Share Session").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+    }
+}
+
+/// A toolbar switch that plainly shows whether it is on: on, a soft accent-coloured box with the symbol in the accent colour;
+/// off, a plain grey symbol. As on the Mac.
+struct OnOff: View {
+    let title: String
+    var image: String? = nil
+    var text: String? = nil
+    let on: Bool
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Group {
+                if let text { Text(text).font(.system(size: 12, weight: .bold, design: .monospaced)).fixedSize() }
+                else if let image { Image(systemName: image) }
+            }
+            .foregroundStyle(on ? Th.acc : Th.mut)
+            .padding(.horizontal, 6).padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 6).fill(on ? Th.acc.opacity(0.14) : Color.clear))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(on ? Th.acc.opacity(0.45) : Color.clear, lineWidth: 1))
+        }
+        .labelStyle(.iconOnly)
+        .accessibilityValue(on ? "on" : "off")
     }
 }
