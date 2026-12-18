@@ -196,7 +196,7 @@ final class AppState: ObservableObject {
         player.pause(); player.replaceCurrentItem(with: nil)
     }
 
-    func mark(_ t: Double) { playStart = min(max(0, t), max(0, duration)) }
+    func mark(_ t: Double) { let v = min(max(0, t), max(0, duration)); if v != playStart { playStart = v } }
     /// Goes to the end of the marked section and plays on from there. A loop that is on stops.
     func skipToOut() {
         guard let sel = selection else { return }
@@ -342,15 +342,45 @@ final class AppState: ObservableObject {
     func seek(_ t: Double, keepLoop: Bool = false, mark: Bool = true) {
         let tt = min(max(0, t), max(0, duration))
         if mark { self.mark(tt) }
-        player.seek(to: CMTime(seconds: tt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        chase(tt)
         time = tt
-        current = transcript.index(at: tt)
+        let i = transcript.index(at: tt)
+        if i != current { current = i }
         if !keepLoop { setLoopWindow(at: tt) }
+    }
+
+    /// Moving while a timeline is dragged: only the picture, the playhead and the current line follow. Where play started
+    /// and the loop are set once, when the drag ends (seek). Each change to those redraws the whole window, which during a
+    /// drag of 60 moves a second made the app stall.
+    func scrub(_ t: Double) {
+        let tt = min(max(0, t), max(0, duration))
+        chase(tt)
+        time = tt
+        let i = transcript.index(at: tt)
+        if i != current { current = i }
+    }
+
+    // Seeks go one at a time: while one is under way, only the latest wanted time is kept, and it is sought when the
+    // first is done. Without this a fast drag queued dozens of exact seeks, each decoding frames, and the picture lagged.
+    private var seeking = false
+    private var chaseTarget: Double? = nil
+    private func chase(_ t: Double) {
+        chaseTarget = t
+        guard !seeking else { return }
+        seeking = true
+        seekNext()
+    }
+    private func seekNext() {
+        guard let t = chaseTarget else { seeking = false; return }
+        chaseTarget = nil
+        player.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            DispatchQueue.main.async { self?.seekNext() }
+        }
     }
 
     func setLoopWindow(at t: Double) {
         switch loop {
-        case .off: loopWindow = nil
+        case .off: if loopWindow != nil { loopWindow = nil }
         case .part:
             if let w = loopWindow, t >= w.lowerBound - 0.05, t <= w.upperBound + 0.05 { return }
             loop = .off; loopWindow = nil

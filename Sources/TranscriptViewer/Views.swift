@@ -345,9 +345,9 @@ struct OverviewBar: View {
             }
             .overlay(Rectangle().stroke(Th.rule, lineWidth: 1))
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { v in
-                s.seek(Double(min(max(0, v.location.x / max(1, g.size.width)), 1)) * s.duration)
-            })
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { v in s.scrub(Double(min(max(0, v.location.x / max(1, g.size.width)), 1)) * s.duration) }
+                .onEnded { v in s.seek(Double(min(max(0, v.location.x / max(1, g.size.width)), 1)) * s.duration) })
             .help("Whole recording: extracts, talk and stills. Click or drag to move.")
         }
     }
@@ -489,12 +489,14 @@ struct Timeline: View {
             .onChanged { v in
                 if dragFrom == nil, abs(v.translation.width) < 3 { return }
                 if dragFrom == nil { dragFrom = s.time; s.player.pause() }
-                s.seek((dragFrom ?? 0) - Double(v.translation.width / px))
+                s.scrub((dragFrom ?? 0) - Double(v.translation.width / px))
             }
             .onEnded { v in
                 if dragFrom == nil, width > 0, v.startLocation.x > labW {
                     let head = labW + (width - labW) * 0.35
                     s.seek(min(max(0, s.time + Double((v.startLocation.x - head) / px)), s.duration))
+                } else if let from = dragFrom {
+                    s.seek(from - Double(v.translation.width / px))     // where the drag ended is where play starts
                 }
                 dragFrom = nil
             })
