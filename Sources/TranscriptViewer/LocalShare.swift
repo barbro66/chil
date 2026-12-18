@@ -409,7 +409,7 @@ extension AppState {
 
 /// The sharing window: the link, how many are watching, and Stop.
 struct ShareSheet: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     @Environment(\.dismiss) var dismiss
     @State private var copied = false
     var body: some View {

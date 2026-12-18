@@ -51,9 +51,9 @@ struct PlayerView: NSViewRepresentable {
 }
 
 struct VideoBox: View {
-    @EnvironmentObject var s: AppState
-    @ObservedObject private var prefs = AppPrefs.shared
-    @EnvironmentObject private var slowClock: SlowClock      // draws this view again a few times a second as the video plays
+    @Environment(AppState.self) var s
+    @Bindable private var prefs = AppPrefs.shared
+    @Environment(SlowClock.self) private var slowClock      // draws this view again a few times a second as the video plays
     @State private var dragLast: CGSize? = nil
     @State private var pinchBase: CGFloat? = nil
     var body: some View {
@@ -147,9 +147,10 @@ struct VideoBox: View {
 // MARK: left side
 
 struct ContentView: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     @State private var dragFrom: CGFloat? = nil
     var body: some View {
+        @Bindable var b = s       // for the sheets' bindings
         Group {
         if s.videoURL == nil {
             // nothing open yet: the start screen, not an empty viewer
@@ -190,11 +191,11 @@ struct ContentView: View {
         }
         }
         .background(Th.bg)
-        .sheet(isPresented: $s.askGenerate) { GenerateSheet(replacing: false).environmentObject(s) }
-        .sheet(isPresented: $s.askRegenerate) { GenerateSheet(replacing: true).environmentObject(s) }
-        .sheet(isPresented: $s.askExport) { ExportSheet().environmentObject(s) }
-        .sheet(isPresented: $s.askRename) { RenameSheet().environmentObject(s) }
-        .sheet(isPresented: $s.askShare) { ShareSheet().environmentObject(s) }
+        .sheet(isPresented: $b.askGenerate) { GenerateSheet(replacing: false).environment(s) }
+        .sheet(isPresented: $b.askRegenerate) { GenerateSheet(replacing: true).environment(s) }
+        .sheet(isPresented: $b.askExport) { ExportSheet().environment(s) }
+        .sheet(isPresented: $b.askRename) { RenameSheet().environment(s) }
+        .sheet(isPresented: $b.askShare) { ShareSheet().environment(s) }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             guard let p = providers.first else { return false }
             _ = p.loadObject(ofClass: URL.self) { url, _ in
@@ -206,7 +207,7 @@ struct ContentView: View {
 }
 
 struct LeftPane: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     var maxVideo: CGFloat? = nil
     var body: some View {
         ScrollView(.vertical) {
@@ -231,11 +232,11 @@ struct LeftPane: View {
 }
 
 struct KeyRow: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     var body: some View {
         HStack(spacing: 12) {
           HStack(spacing: 12) {
-            ForEach(Array(s.transcript.speakers.enumerated()), id: \.offset) { k, sp in
+            ForEach(Array(s.transcript.speakers.enumerated()), id: \.element) { k, sp in
                 HStack(spacing: 4) {
                     Rectangle().fill(speakerColours[k % speakerColours.count]).frame(width: 10, height: 4)
                     Text(sp + " talk")
@@ -254,71 +255,80 @@ struct KeyRow: View {
 }
 
 struct Controls: View {
-    @EnvironmentObject var s: AppState
-    @ViewBuilder var transport: some View {
-        Button("−5") { s.step(-5) }.buttonStyle(Pill(width: 26)).help("Back 5 seconds (Shift+Left)")
-        Button("−1") { s.step(-1) }.buttonStyle(Pill(width: 26)).help("Back 1 second (Left)")
-        Button { s.back() } label: { Image(systemName: "backward.end.fill").font(.system(size: 11)) }.buttonStyle(Pill(square: true)).help("Back to the start of the marked section, or without one to where play started (B)")
-        Button { s.toggle() } label: {
-            // the button used most, so twice the size of the others
-            Image(systemName: s.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 22)).foregroundStyle(Th.fg)
-                .frame(width: 56, height: 40).background(RoundedRectangle(cornerRadius: 8).fill(Th.bg))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Th.rule, lineWidth: 1)).contentShape(Rectangle())
-        }.buttonStyle(.plain).padding(.horizontal, 2).help("Play or pause (Space)")
-        Button { s.loopPart() } label: { Image(systemName: "repeat").font(.system(size: 12, weight: .semibold)) }
-            .buttonStyle(Pill(square: true, on: s.loop == .part)).help("Loop the marked section, or without one from where play started to here (\(s.loopKey))")
-        Button("+1") { s.step(1) }.buttonStyle(Pill(width: 26)).help("Forward 1 second (Right)")
-        Button("+5") { s.step(5) }.buttonStyle(Pill(width: 26)).help("Forward 5 seconds (Shift+Right)")
-    }
-    @ViewBuilder var options: some View {
-        Button { s.setMuted(!s.muted) } label: { Image(systemName: s.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.system(size: 12)) }
-            .buttonStyle(Pill(square: true)).help("Sound on or off (M)")
-        // speed and loop are small menu buttons, so that the controls stay on one line; each menu names its choices in full
-        Menu {
-            Picker("Speed", selection: Binding(get: { s.rate }, set: { s.setRate($0) })) {
-                Text("0.25x").tag(Float(0.25)); Text("0.5x").tag(Float(0.5)); Text("1x").tag(Float(1))
-            }.pickerStyle(.inline).labelsHidden()
-        } label: { Text(s.rate == 1 ? "1x" : s.rate == 0.5 ? "0.5x" : "0.25x") }
-        .menuStyle(.button).menuIndicator(.hidden).fixedSize()
-        .help("Playback speed")
-        Menu {
-            Picker("Loop", selection: Binding(get: { s.loop }, set: { v in
-                if v == .part { s.loopPart() } else { s.loop = v; s.loopWindow = nil; s.setLoopWindow(at: s.time) }
-            })) {
-                ForEach(LoopMode.allCases.filter { $0 != .part || s.loop == .part }) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.inline).labelsHidden()
-        } label: {
-            Text(s.loop.short)
-        }
-        .menuStyle(.button).menuIndicator(.hidden).fixedSize()
-        .help("Play a small part again and again: the line, or the last 1, 2 or 5 seconds")
-    }
-    var time: some View { ClockLabel() }
     var body: some View {
-        // one row where it fits, two where the side is narrow
         // one line; two only where the side is too narrow for it (the play position is in the row above)
         ViewThatFits(in: .horizontal) {
             // with room to spare, the play controls sit in the middle of the row (an invisible copy of the right-hand group
             // on the left keeps them centred); the section marks, sound, speed and loop stay on the right
             HStack(spacing: 3) {
-                HStack(spacing: 3) { MarkButtons(); Spacer().frame(width: 8); options }.hidden().accessibilityHidden(true)
-                Spacer(minLength: 10); transport; Spacer(minLength: 10)
-                HStack(spacing: 3) { MarkButtons(); Spacer().frame(width: 8); options }
+                HStack(spacing: 3) { MarkButtons(); Spacer().frame(width: 8); PlaybackOptions() }.hidden().accessibilityHidden(true)
+                Spacer(minLength: 10); TransportButtons(); Spacer(minLength: 10)
+                HStack(spacing: 3) { MarkButtons(); Spacer().frame(width: 8); PlaybackOptions() }
             }
             // less room: playing on the left, the rest on the right
-            HStack(spacing: 3) { transport; Spacer(minLength: 10); MarkButtons(); Spacer().frame(width: 8); options }
+            HStack(spacing: 3) { TransportButtons(); Spacer(minLength: 10); MarkButtons(); Spacer().frame(width: 8); PlaybackOptions() }
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 4) { transport; Spacer(minLength: 0) }
-                HStack(spacing: 4) { Spacer(minLength: 0); MarkButtons(); Spacer().frame(width: 8); options }
+                HStack(spacing: 4) { TransportButtons(); Spacer(minLength: 0) }
+                HStack(spacing: 4) { Spacer(minLength: 0); MarkButtons(); Spacer().frame(width: 8); PlaybackOptions() }
             }
         }
     }
 }
 
+
+/// Back, play, loop and the steps: their own view, so that they redraw only when what they show changes (Apple: use View
+/// types for sections, not computed properties).
+struct TransportButtons: View {
+    @Environment(AppState.self) var s
+    var body: some View {
+            Button("−5") { s.step(-5) }.buttonStyle(Pill(width: 26)).help("Back 5 seconds (Shift+Left)")
+            Button("−1") { s.step(-1) }.buttonStyle(Pill(width: 26)).help("Back 1 second (Left)")
+            Button { s.back() } label: { Image(systemName: "backward.end.fill").font(.system(size: 11)) }.buttonStyle(Pill(square: true)).help("Back to the start of the marked section, or without one to where play started (B)")
+            Button { s.toggle() } label: {
+                // the button used most, so twice the size of the others
+                Image(systemName: s.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 22)).foregroundStyle(Th.fg)
+                    .frame(width: 56, height: 40).background(RoundedRectangle(cornerRadius: 8).fill(Th.bg))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Th.rule, lineWidth: 1)).contentShape(Rectangle())
+            }.buttonStyle(.plain).padding(.horizontal, 2).help("Play or pause (Space)")
+            Button { s.loopPart() } label: { Image(systemName: "repeat").font(.system(size: 12, weight: .semibold)) }
+                .buttonStyle(Pill(square: true, on: s.loop == .part)).help("Loop the marked section, or without one from where play started to here (\(s.loopKey))")
+            Button("+1") { s.step(1) }.buttonStyle(Pill(width: 26)).help("Forward 1 second (Right)")
+            Button("+5") { s.step(5) }.buttonStyle(Pill(width: 26)).help("Forward 5 seconds (Shift+Right)")
+    }
+}
+
+/// Sound, speed and loop mode.
+struct PlaybackOptions: View {
+    @Environment(AppState.self) var s
+    var body: some View {
+            Button { s.setMuted(!s.muted) } label: { Image(systemName: s.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.system(size: 12)) }
+                .buttonStyle(Pill(square: true)).help("Sound on or off (M)")
+            // speed and loop are small menu buttons, so that the controls stay on one line; each menu names its choices in full
+            Menu {
+                Picker("Speed", selection: Binding(get: { s.rate }, set: { s.setRate($0) })) {
+                    Text("0.25x").tag(Float(0.25)); Text("0.5x").tag(Float(0.5)); Text("1x").tag(Float(1))
+                }.pickerStyle(.inline).labelsHidden()
+            } label: { Text(s.rate == 1 ? "1x" : s.rate == 0.5 ? "0.5x" : "0.25x") }
+            .menuStyle(.button).menuIndicator(.hidden).fixedSize()
+            .help("Playback speed")
+            Menu {
+                Picker("Loop", selection: Binding(get: { s.loop }, set: { v in
+                    if v == .part { s.loopPart() } else { s.loop = v; s.loopWindow = nil; s.setLoopWindow(at: s.time) }
+                })) {
+                    ForEach(LoopMode.allCases.filter { $0 != .part || s.loop == .part }) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.inline).labelsHidden()
+            } label: {
+                Text(s.loop.short)
+            }
+            .menuStyle(.button).menuIndicator(.hidden).fixedSize()
+            .help("Play a small part again and again: the line, or the last 1, 2 or 5 seconds")
+    }
+}
+
 /// The whole recording: extracts, talk by speaker, stills, the part that loops, the play start and the playhead. Click or drag to move.
 struct OverviewBar: View {
-    @EnvironmentObject var s: AppState
-    @EnvironmentObject private var slowClock: SlowClock      // draws this view again a few times a second as the video plays
+    @Environment(AppState.self) var s
+    @Environment(SlowClock.self) private var slowClock      // draws this view again a few times a second as the video plays
     var body: some View {
         GeometryReader { g in
             Canvas { ctx, size in
@@ -363,9 +373,9 @@ struct OverviewBar: View {
 /// The detailed timeline: a ruler with the stills, then one row for each speaker's talk and each tier of conduct.
 /// The playhead stays in place and the strip moves under it. Drag to scrub.
 struct Timeline: View {
-    @EnvironmentObject var s: AppState
-    @EnvironmentObject private var filmTick: FilmTick         // draws this view again as thumbnails arrive
-    @EnvironmentObject private var playClock: PlayClock      // draws this view again as the video plays
+    @Environment(AppState.self) var s
+    @Environment(FilmTick.self) private var filmTick         // draws this view again as thumbnails arrive
+    @Environment(PlayClock.self) private var playClock      // draws this view again as the video plays
     @State private var dragFrom: Double? = nil
     @State private var width: CGFloat = 0
     let px: CGFloat = 70, labW: CGFloat = 74, rulerH: CGFloat = 30, rowH: CGFloat = 24
@@ -519,7 +529,7 @@ struct Timeline: View {
 /// What is going on at the playhead, one line for each row of the timeline.
 /// The play position as text. It is a view of its own so that the buttons and menus beside it are not drawn again on every frame.
 struct ClockLabel: View {
-    @EnvironmentObject private var playClock: PlayClock
+    @Environment(PlayClock.self) private var playClock
     var body: some View {
         Text(clock(playClock.time, decimals: 2)).font(Th.mono(13)).foregroundStyle(Th.fg).monospacedDigit()
             .frame(minWidth: 62, alignment: .trailing).fixedSize()
@@ -528,8 +538,8 @@ struct ClockLabel: View {
 }
 
 struct NowPanel: View {
-    @EnvironmentObject var s: AppState
-    @EnvironmentObject private var slowClock: SlowClock      // draws this view again a few times a second as the video plays
+    @Environment(AppState.self) var s
+    @Environment(SlowClock.self) private var slowClock      // draws this view again a few times a second as the video plays
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(s.visibleTracks) { tr in
@@ -557,7 +567,7 @@ struct CurrentRowKey: PreferenceKey {
 }
 
 struct TranscriptPane: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     @State private var seen = RowBox()        // kept in a box, so that noting the position while scrolling does not redraw the transcript
     /// Gutter width and type size for the pane. Rows that are still too wide are wrapped, talk and conduct together (see LineRow).
     func fit(_ w: CGFloat) -> Fit {
@@ -714,10 +724,17 @@ struct LineRow: View, Equatable {
     @State private var hover = false
     func pad(_ t: String, _ n: Int) -> String { t.count >= n ? t : t + String(repeating: " ", count: n - t.count) }
     func lead(_ t: String, _ n: Int) -> String { t.count >= n ? t : String(repeating: " ", count: n - t.count) + t }
-    var parts: [(talk: String, rows: [TierRow])] {
-        wrapLine(talk: mondada ? line.talk : line.plainTalk, rows: mondada ? line.rows : [], cols: fit.cols)
+    /// The line cut to the pane's width, each part with its gloss rows and its conduct rows. Worked out once per drawing
+    /// (the row is drawn again only when its inputs change), not once for each place the body reads it.
+    struct Part { var talk: String; var gloss: [TierRow]; var conduct: [TierRow] }
+    var parts: [Part] {
+        wrapLine(talk: mondada ? line.talk : line.plainTalk, rows: mondada ? line.rows : [], cols: fit.cols).map { p in
+            Part(talk: p.talk, gloss: p.rows.filter { Transcript.glossLabels.contains($0.who) },
+                 conduct: p.rows.filter { !Transcript.glossLabels.contains($0.who) })
+        }
     }
     var body: some View {
+        let parts = self.parts
         VStack(alignment: .leading, spacing: 0) {
             if let h = line.heading {
                 (Text(h).font(Th.ui(15, .semibold)).foregroundColor(Th.fg) + Text(" " + line.headingSpan).font(Th.ui(15)).foregroundColor(Th.mut))
@@ -739,7 +756,7 @@ struct LineRow: View, Equatable {
                             Text(String(repeating: " ", count: fit.narrow ? 10 : 18) + p.talk).foregroundColor(Th.fg)
                         }
                         // a word-by-word gloss comes first, then the translation in italics, then the conduct (the usual three-line order)
-                        ForEach(Array(p.rows.filter { Transcript.glossLabels.contains($0.who) }.enumerated()), id: \.offset) { _, r in
+                        ForEach(Array(p.gloss.enumerated()), id: \.offset) { _, r in
                             Text(String(repeating: " ", count: fit.narrow ? 4 : 12) + pad(r.who, 6) + r.text).foregroundColor(Th.tier)
                         }
                         if k == parts.count - 1, translation, !line.translation.isEmpty {
@@ -747,7 +764,7 @@ struct LineRow: View, Equatable {
                                 Text(String(repeating: " ", count: fit.narrow ? 10 : 18) + row).font(Font.custom("Menlo-Italic", size: fit.size)).foregroundColor(Th.fg)
                             }
                         }
-                        ForEach(Array(p.rows.filter { !Transcript.glossLabels.contains($0.who) }.enumerated()), id: \.offset) { _, r in
+                        ForEach(Array(p.conduct.enumerated()), id: \.offset) { _, r in
                             Text(String(repeating: " ", count: fit.narrow ? 4 : 12) + pad(r.who, 6) + r.text).foregroundColor(Th.tier)
                         }
                     }

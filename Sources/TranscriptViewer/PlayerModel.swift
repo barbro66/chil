@@ -1,7 +1,6 @@
 import Foundation
 import AVFoundation
 import AppKit
-import Combine
 
 enum LoopMode: String, CaseIterable, Identifiable {
     case off = "no loop", line = "loop line", s1 = "loop 1 s", s2 = "loop 2 s", s5 = "loop 5 s", part = "loop part"
@@ -12,10 +11,13 @@ enum LoopMode: String, CaseIterable, Identifiable {
     }
 }
 
-class Clock: ObservableObject { @Published var time: Double = 0 }
+/// The play position, in two speeds. Each is its own small observed object, so that only the views that show the position
+/// are redrawn as it moves: the playhead 30 times a second (PlayClock), the slower panels a few times a second (SlowClock).
+@MainActor @Observable final class PlayClock { var time: Double = 0 }
+@MainActor @Observable final class SlowClock { var time: Double = 0 }
 /// Pictures for the thumbnail timeline have arrived; at most ten redraws a second however many arrive.
-final class FilmTick: ObservableObject {
-    @Published private(set) var version = 0
+@MainActor @Observable final class FilmTick {
+    private(set) var version = 0
     private var queued = false
     func bump() {
         guard !queued else { return }
@@ -23,19 +25,17 @@ final class FilmTick: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.queued = false; self.version += 1 }
     }
 }
-/// The two clocks are told apart by type, so that each window can hand its own to its views through the environment.
-final class PlayClock: Clock {}
-final class SlowClock: Clock {}
+
 
 /// The state of one viewer window: its clip, player, transcript, sharing and transcript making. Each window has its own;
 /// what belongs to the whole app is in AppPrefs (Windows.swift).
-final class AppState: ObservableObject {
+@MainActor @Observable final class AppState {
     let player = AVPlayer()
     weak var window: NSWindow?                 // the window this state belongs to (keys answer only there)
     var opening = false                        // a clip is being opened in this window
-    @Published var videoURL: URL?
-    @Published var sidecarURL: URL?
-    @Published var transcript = Transcript() { didSet { transcriptRev += 1 } }
+    var videoURL: URL?
+    var sidecarURL: URL?
+    var transcript = Transcript() { didSet { if transcript != oldValue { transcriptRev += 1; updateTracks() } } }
     private(set) var transcriptRev = 0         // goes up with every new transcript, so that a line can tell its text has changed
     /// The play position changes 30 times a second. It lives in an object of its own, so that only the views that show the
     /// position are drawn again at that rate; the transcript is drawn again only when the current line changes.
@@ -50,103 +50,114 @@ final class AppState: ObservableObject {
             if !isPlaying || abs(newValue - slowClock.time) >= 0.2 { slowClock.time = newValue }
         }
     }
-    @Published var duration: Double = 0
-    @Published var isPlaying = false
-    @Published var current: Int? = nil
-    @Published var rate: Float = 1
-    @Published var loop: LoopMode = .off
-    @Published var follow = true
-    @Published var subtitles = true
-    @Published var message: String? = nil
-    @Published var videoSize: CGSize = CGSize(width: 16, height: 9)
-    @Published var loopWindow: ClosedRange<Double>? = nil   // the part that repeats
-    @Published var playStart: Double = 0                    // where play last began: the last jump, or where Play was pressed
-    @Published var muted = false
+    var duration: Double = 0
+    var isPlaying = false
+    var current: Int? = nil
+    var rate: Float = 1
+    var loop: LoopMode = .off
+    var follow = true
+    var subtitles = true
+    var message: String? = nil
+    var videoSize: CGSize = CGSize(width: 16, height: 9)
+    var loopWindow: ClosedRange<Double>? = nil   // the part that repeats
+    var playStart: Double = 0                    // where play last began: the last jump, or where Play was pressed
+    var muted = false
     /// On: the stills beside the lines are about twice as wide (View > Large Stills).
-    @Published var largeStills: Bool = UserDefaults.standard.bool(forKey: "largeStills") { didSet { UserDefaults.standard.set(largeStills, forKey: "largeStills") } }
+    var largeStills: Bool = UserDefaults.standard.bool(forKey: "largeStills") { didSet { UserDefaults.standard.set(largeStills, forKey: "largeStills") } }
     /// On: the detailed timeline has a row of small pictures from the video, one a second (View > Thumbnail Timeline).
-    @Published var showFilm: Bool = (UserDefaults.standard.object(forKey: "showFilm") as? Bool) ?? true { didSet { UserDefaults.standard.set(showFilm, forKey: "showFilm") } }
+    var showFilm: Bool = (UserDefaults.standard.object(forKey: "showFilm") as? Bool) ?? true { didSet { UserDefaults.standard.set(showFilm, forKey: "showFilm") } }
     /// On: J plays backwards, K pauses and L plays forwards, as in video editors, and Shift+L loops (Settings). Off: L loops.
-    @Published var askExport = false          // the export window is open
+    var askExport = false          // the export window is open
     var coverCache: [String: NSImage] = [:]   // stills with the people covered, by kind of cover and still
-    @Published var editing: Int? = nil        // the line of the transcript that is being edited in place
+    var editing: Int? = nil        // the line of the transcript that is being edited in place
     var editText = ""                         // its text as it stands in the file, changed by the editor
     var editOriginal: [String] = []           // those lines of the file when the edit began
     var editStart = 0
     var jklKeys: Bool { AppPrefs.shared.jklKeys }
     var loopKey: String { jklKeys ? "Shift+L" : "L" }
-    @Published var wave: [Float] = []          // the sound level, 100 values a second, for the waveform
+    var wave: [Float] = []          // the sound level, 100 values a second, for the waveform
     var wavePauses: [(Double, Double)] = []    // quiet stretches of 0.2 s or more, labelled with their length
     var waveTask: Task<Void, Never>?
     let showWave = true                        // the waveform is always shown under the timeline
-    @Published var askRename = false
+    var askRename = false
     // sharing on the local network (LocalShare.swift)
     var server: SessionServer?
     var shareStills: [Int: String] = [:]
-    @Published var shareLinks: [String] = []
-    @Published var shareViewers = 0
-    @Published var askShare = false
-    @Published var sharePreparing = false
-    @Published var shareError: String? = nil
+    var shareLinks: [String] = []
+    var shareViewers = 0
+    var askShare = false
+    var sharePreparing = false
+    var shareError: String? = nil
     /// Goes up when new pictures for the thumbnail timeline are ready. Its own object, seen only by the timeline: as part
     /// of the window's state, each picture redrew the whole window, and a scrub brings dozens of them.
     let filmTick = FilmTick()
     let film = FilmCache()
     /// Off: the transcript side is hidden and the video side has the whole window (View > Transcript).
-    @Published var showTranscript: Bool = (UserDefaults.standard.object(forKey: "showTranscript") as? Bool) ?? true { didSet { UserDefaults.standard.set(showTranscript, forKey: "showTranscript") } }
+    var showTranscript: Bool = (UserDefaults.standard.object(forKey: "showTranscript") as? Bool) ?? true { didSet { UserDefaults.standard.set(showTranscript, forKey: "showTranscript") } }
     /// Off: translation lines are hidden (View > Translation).
-    @Published var showTranslation: Bool = (UserDefaults.standard.object(forKey: "showTranslation") as? Bool) ?? true { didSet { UserDefaults.standard.set(showTranslation, forKey: "showTranslation") } }
+    var showTranslation: Bool = (UserDefaults.standard.object(forKey: "showTranslation") as? Bool) ?? true { didSet { UserDefaults.standard.set(showTranslation, forKey: "showTranslation") } }
     /// Off: no still pictures beside the transcript lines (View > Stills).
-    @Published var showStills: Bool = (UserDefaults.standard.object(forKey: "showStills") as? Bool) ?? true { didSet { UserDefaults.standard.set(showStills, forKey: "showStills") } }
+    var showStills: Bool = (UserDefaults.standard.object(forKey: "showStills") as? Bool) ?? true { didSet { UserDefaults.standard.set(showStills, forKey: "showStills") } }
     /// Off: the transcript shows the talk alone, without the conduct tiers and their symbols (View > Mondada Transcript).
-    @Published var showMondada: Bool = (UserDefaults.standard.object(forKey: "showMondada") as? Bool) ?? true { didSet { UserDefaults.standard.set(showMondada, forKey: "showMondada") } }
-    var visibleTracks: [Track] { showMondada ? transcript.tracks : transcript.tracks.filter { $0.kind == "t" } }
+    var showMondada: Bool = (UserDefaults.standard.object(forKey: "showMondada") as? Bool) ?? true { didSet { UserDefaults.standard.set(showMondada, forKey: "showMondada"); updateTracks() } }
+    /// The timeline's rows: all of them, or the talk only. Kept, not worked out on every drawing of the timeline.
+    private(set) var visibleTracks: [Track] = []
+    private func updateTracks() { visibleTracks = showMondada ? transcript.tracks : transcript.tracks.filter { $0.kind == "t" } }
     /// The share of the window's width that the video side takes. The divider between the sides is dragged to change it.
-    @Published var split: Double = (UserDefaults.standard.object(forKey: "split") as? Double) ?? 0.42 { didSet { UserDefaults.standard.set(split, forKey: "split") } }
+    var split: Double = (UserDefaults.standard.object(forKey: "split") as? Double) ?? 0.42 { didSet { UserDefaults.standard.set(split, forKey: "split") } }
     /// The large video style: the video side wide (V switches between this and the standard 40%).
     var largeVideo: Bool { get { split > 0.55 } set { split = newValue ? 0.8 : 0.42 } }
-    @Published var zoom: CGFloat = 1                        // video zoom, and the point of the picture held at the centre (0...1, y down)
-    @Published var cx: CGFloat = 0.5
-    @Published var cy: CGFloat = 0.5
-    @Published var copied = false
+    var zoom: CGFloat = 1                        // video zoom, and the point of the picture held at the centre (0...1, y down)
+    var cx: CGFloat = 0.5
+    var cy: CGFloat = 0.5
+    var copied = false
     var recents: [String] { AppPrefs.shared.recents }
     // a marked section and its saving (see Trim.swift)
-    @Published var inPoint: Double? = nil
-    @Published var outPoint: Double? = nil
+    var inPoint: Double? = nil
+    var outPoint: Double? = nil
     var leftSelection = false                 // play was sent past the end of the marked section, so it does not repeat
-    @Published var trimBusy = false
-    @Published var trimMessage: String? = nil
+    var trimBusy = false
+    var trimMessage: String? = nil
     // making a transcript (see Generate.swift)
-    @Published var genRunning = false
-    @Published var genStep = ""
-    @Published var genStepNo = 0
-    @Published var genLog: [String] = []
-    @Published var genError: String? = nil
-    @Published var genStarted: Date? = nil
-    @Published var genEstimate = 10
-    @Published var genVideoName = ""
-    @Published var askGenerate = false        // a video without a transcript was opened: offer to make one
-    @Published var askRegenerate = false      // the user asked for a new transcript where one exists
+    var genRunning = false
+    var genStep = ""
+    var genStepNo = 0
+    var genLog: [String] = []
+    var genError: String? = nil
+    var genStarted: Date? = nil
+    var genEstimate = 10
+    var genVideoName = ""
+    var askGenerate = false        // a video without a transcript was opened: offer to make one
+    var askRegenerate = false      // the user asked for a new transcript where one exists
     var sidecarStamp: Date? = nil
     var watch: Timer?
     var genProcess: Process?
     var genTask: Task<Void, Never>?
     var genBuffer = ""
     var genCancelled = false
-    @Published var genSteps = 4
-    @Published var genNeedsPython = false     // the layout step found no Python 3: offer Apple's developer tools
+    var genSteps = 4
+    var genNeedsPython = false     // the layout step found no Python 3: offer Apple's developer tools
     /// Advice to guide the Mondada transcript of this clip (who is who, what to look at, terms to use); kept for each video.
-    @Published var genAdvice: String = "" { didSet { if let v = videoURL?.path { var a = UserDefaults.standard.dictionary(forKey: "genAdvice") as? [String: String] ?? [:]; a[v] = genAdvice.isEmpty ? nil : genAdvice; UserDefaults.standard.set(a, forKey: "genAdvice") } } }
-    @Published var genMondada: Bool = (UserDefaults.standard.object(forKey: "genMondada") as? Bool) ?? true { didSet { UserDefaults.standard.set(genMondada, forKey: "genMondada") } }   // off: the talk only
-    @Published var genDraftShown = false      // the words alone are on screen; the rest is still being made
-    private var keyMonitor: Any?
-    private var observer: Any?
-    private var rateObs: NSKeyValueObservation?
+    var genAdvice: String = "" { didSet { if let v = videoURL?.path { var a = UserDefaults.standard.dictionary(forKey: "genAdvice") as? [String: String] ?? [:]; a[v] = genAdvice.isEmpty ? nil : genAdvice; UserDefaults.standard.set(a, forKey: "genAdvice") } } }
+    /// The language of the clip for speech recognition, kept between launches.
+    var genLanguage: String = UserDefaults.standard.string(forKey: "genLanguage") ?? NativeWords.defaultLanguage { didSet { UserDefaults.standard.set(genLanguage, forKey: "genLanguage") } }
+    /// Goes up when a setting kept outside this state changes (the recogniser, speaker detection), so that views reading it redraw.
+    var settingsTick = 0
+    var genMondada: Bool = (UserDefaults.standard.object(forKey: "genMondada") as? Bool) ?? true { didSet { UserDefaults.standard.set(genMondada, forKey: "genMondada") } }   // off: the talk only
+    var genDraftShown = false      // the words alone are on screen; the rest is still being made
+    @ObservationIgnored private var keyMonitor: Any?
+    @ObservationIgnored private var observer: Any?
+    @ObservationIgnored private var rateObs: NSKeyValueObservation?
     let thumbs = ThumbCache()
 
-    init() {
+    /// Starts the player's observers, the transcript file watch and the key monitor. Called when the window appears, not in
+    /// init: SwiftUI may make a state value it then throws away, and that one must not leave monitors running.
+    @ObservationIgnored private var started = false
+    func start() {
+        guard !started else { return }
+        started = true
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] t in
-            self?.tick(t.seconds)
+            MainActor.assumeIsolated { self?.tick(t.seconds) }
         }
         rateObs = player.observe(\.rate, options: [.new]) { [weak self] p, _ in
             DispatchQueue.main.async {
@@ -156,10 +167,12 @@ final class AppState: ObservableObject {
             }
         }
         player.actionAtItemEnd = .pause
-        let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in self?.checkSidecar() }
+        // a slow look at the file as a safety net; the file-system watch below sees changes at once
+        let timer = Timer(timeInterval: 5.0, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checkSidecar() } }
         RunLoop.main.add(timer, forMode: .common)       // also while a menu is open or the window is being resized
         watch = timer
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] ev in
+          MainActor.assumeIsolated { () -> NSEvent? in
             // the monitor sees the keys of every window in the app: answer only for this one
             guard let self, self.videoURL != nil else { return ev }
             // if the window was never reported, the only window with a clip is this one's
@@ -194,6 +207,7 @@ final class AppState: ObservableObject {
             case "x": self.clearMarks(); return nil
             default: return ev
             }
+          }
         }
     }
 
@@ -203,6 +217,7 @@ final class AppState: ObservableObject {
         if genRunning { cancelGenerate() }
         waveTask?.cancel(); waveTask = nil
         watch?.invalidate(); watch = nil
+        fileWatch.forEach { $0.cancel() }; fileWatch = []
         if let k = keyMonitor { NSEvent.removeMonitor(k); keyMonitor = nil }
         if let o = observer { player.removeTimeObserver(o); observer = nil }
         rateObs?.invalidate(); rateObs = nil
@@ -328,6 +343,7 @@ final class AppState: ObservableObject {
     /// Reads the transcript again when its file has been edited and saved in another app, or has appeared or gone.
     func checkSidecar() {
         guard let side = sidecarURL, videoURL != nil else { return }
+        if fileWatch.isEmpty { watchFile(side) }
         let now = stamp(side)
         if now != sidecarStamp { loadSidecar(side) }
     }
@@ -336,8 +352,37 @@ final class AppState: ObservableObject {
         NSWorkspace.shared.open(side)
     }
 
+    // Watches the transcript file and its folder, so that a change saved in another app shows at once. The folder is watched
+    // too because many editors save by writing a new file and renaming it over the old one, which a watch on the file misses.
+    @ObservationIgnored private var fileWatch: [DispatchSourceFileSystemObject] = []
+    @ObservationIgnored private var watched: URL?
+    private func watchFile(_ url: URL) {
+        guard watched != url || fileWatch.isEmpty else { return }
+        fileWatch.forEach { $0.cancel() }; fileWatch = []
+        watched = url
+        for (path, events) in [(url.path, DispatchSource.FileSystemEvent([.write, .extend, .delete, .rename, .attrib])),
+                               (url.deletingLastPathComponent().path, DispatchSource.FileSystemEvent.write)] {
+            let fd = Darwin.open(path, O_EVTONLY)
+            guard fd >= 0 else { continue }
+            let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: events, queue: .main)
+            src.setEventHandler { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    // the file was replaced: watch the new one
+                    if path == url.path, !src.data.intersection([.delete, .rename]).isEmpty { self.fileWatch.forEach { $0.cancel() }; self.fileWatch = [] }
+                    // let the saving app finish writing before reading
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { MainActor.assumeIsolated { self.checkSidecar() } }
+                }
+            }
+            src.setCancelHandler { Darwin.close(fd) }
+            src.resume()
+            fileWatch.append(src)
+        }
+    }
+
     func loadSidecar(_ side: URL) {
         sidecarURL = side
+        watchFile(side)
         sidecarStamp = stamp(side)
         if let text = Transcript.read(side) {
             transcript = Transcript.parse(text, duration: duration)
@@ -375,8 +420,8 @@ final class AppState: ObservableObject {
 
     // Seeks go one at a time: while one is under way, only the latest wanted time is kept, and it is sought when the
     // first is done. Without this a fast drag queued dozens of exact seeks, each decoding frames, and the picture lagged.
-    private var seeking = false
-    private var chaseTarget: Double? = nil
+    @ObservationIgnored private var seeking = false
+    @ObservationIgnored private var chaseTarget: Double? = nil
     private func chase(_ t: Double) {
         chaseTarget = t
         guard !seeking else { return }

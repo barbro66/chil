@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 struct TranscriptViewerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @ObservedObject private var prefs = AppPrefs.shared
+    @Bindable private var prefs = AppPrefs.shared
     init() {
         UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")   // always start with one empty window, whatever was open last time
         UserDefaults.standard.set(250, forKey: "NSInitialToolTipDelay")          // tooltips after a quarter of a second, not macOS's usual second or more
@@ -30,8 +30,8 @@ struct TranscriptViewerApp: App {
 
 /// The menus act on the window in front; with no viewer window in front, its items are disabled.
 struct ChilCommands: Commands {
-    @FocusedObject private var state: AppState?
-    @ObservedObject private var prefs = AppPrefs.shared
+    @FocusedValue(\.chilState) private var state: AppState?
+    @Bindable private var prefs = AppPrefs.shared
     @Environment(\.openWindow) private var openWindow
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -72,7 +72,7 @@ struct ChilCommands: Commands {
 
 /// The View menu items for one window's state (they need bindings, so the state must be there).
 struct ViewMenu: View {
-    @ObservedObject var state: AppState
+    @Bindable var state: AppState
     var body: some View {
         Toggle("Transcript", isOn: $state.showTranscript).keyboardShortcut("t", modifiers: [.command, .shift])
         Toggle("Mondada Transcript", isOn: $state.showMondada).keyboardShortcut("m", modifiers: [.command, .shift])
@@ -92,7 +92,7 @@ struct ViewMenu: View {
 }
 
 struct EditMenu: View {
-    @ObservedObject var state: AppState
+    @Bindable var state: AppState
     var body: some View {
         Button("Copy Plain-Text Transcript") { state.copyTranscript() }.keyboardShortcut("c", modifiers: [.command, .shift])
         Button("Rename Speaker…") { state.askRename = true }.disabled(state.transcript.speakers.isEmpty || state.sidecarURL == nil || state.genRunning)

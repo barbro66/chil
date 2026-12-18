@@ -3,7 +3,7 @@ import SwiftUI
 /// The window's toolbar while a clip is open: what to show, the picture's zoom, the transcript file, sharing and the keys.
 /// These used to float over the video and sit above the transcript.
 struct ViewerToolbar: ToolbarContent {
-    @ObservedObject var s: AppState
+    @Bindable var s: AppState
     @Binding var showKeys: Bool
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
@@ -99,7 +99,7 @@ struct KeysHelp: View {
 
 /// Help > Keyboard Shortcuts, as a small window of its own.
 struct KeysWindow: View {
-    @ObservedObject private var prefs = AppPrefs.shared
+    @Bindable private var prefs = AppPrefs.shared
     var body: some View {
         KeysHelp(loopKey: prefs.jklKeys ? "Shift+L" : "L", jkl: prefs.jklKeys).padding(22).frame(width: 480)
     }

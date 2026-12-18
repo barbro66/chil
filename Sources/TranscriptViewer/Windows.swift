@@ -3,22 +3,22 @@ import AppKit
 
 /// What belongs to the app rather than to one window: the recent files, the J K L setting, and the open viewer windows.
 /// Each viewer window has its own AppState (its clip, player, transcript, sharing and transcript making).
-final class AppPrefs: ObservableObject {
+@MainActor @Observable final class AppPrefs {
     static let shared = AppPrefs()
-    @Published var recents: [String] = (UserDefaults.standard.stringArray(forKey: "recentVideos") ?? []) { didSet { UserDefaults.standard.set(recents, forKey: "recentVideos") } }   // videos opened lately, newest first
+    var recents: [String] = (UserDefaults.standard.stringArray(forKey: "recentVideos") ?? []) { didSet { UserDefaults.standard.set(recents, forKey: "recentVideos") } }   // videos opened lately, newest first
     /// On: J plays backwards, K pauses and L plays forwards, as in video editors, and Shift+L loops (Settings). Off: L loops.
-    @Published var jklKeys: Bool = UserDefaults.standard.object(forKey: "jklKeys") as? Bool ?? true { didSet { UserDefaults.standard.set(jklKeys, forKey: "jklKeys") } }
+    var jklKeys: Bool = UserDefaults.standard.object(forKey: "jklKeys") as? Bool ?? true { didSet { UserDefaults.standard.set(jklKeys, forKey: "jklKeys") } }
 
     /// The state of every open viewer window, oldest first.
-    private let live = NSHashTable<AppState>.weakObjects()
+    @ObservationIgnored private let live = NSHashTable<AppState>.weakObjects()
     var windows: [AppState] { live.allObjects }
     func add(_ s: AppState) { live.add(s) }
     func remove(_ s: AppState) { live.remove(s) }
 
     /// Opens a new viewer window for a clip; set by the first window, which has SwiftUI's openWindow.
-    var newWindow: ((URL) -> Void)?
+    @ObservationIgnored var newWindow: ((URL) -> Void)?
     /// Clips asked for before any window could open them (at launch, from the Finder).
-    var pending: [URL] = []
+    @ObservationIgnored var pending: [URL] = []
 
     func remember(_ url: URL) { recents = ([url.path] + recents.filter { $0 != url.path }).prefix(12).map { $0 } }
 
@@ -56,16 +56,16 @@ final class AppPrefs: ObservableObject {
 /// One viewer window. The URL is the window's value, so SwiftUI brings an existing window forward rather than opening the same clip twice.
 struct ViewerWindow: View {
     @Binding var url: URL?
-    // the window creates this state and owns it, so here StateObject is right
-    @StateObject private var state = AppState()
+    // the window creates this state and owns it; private, so that SwiftUI makes it only once
+    @State private var state = AppState()
     @Environment(\.openWindow) private var openWindow
     @State private var showKeys = false
     var body: some View {
         ContentView()
-            .environmentObject(state)
-            .environmentObject(state.playClock)
-            .environmentObject(state.slowClock)
-            .environmentObject(state.filmTick)
+            .environment(state)
+            .environment(state.playClock)
+            .environment(state.slowClock)
+            .environment(state.filmTick)
             .frame(minWidth: 960, minHeight: 640)
             .navigationTitle(state.windowTitle)
             .toolbar { if state.videoURL != nil { ViewerToolbar(s: state, showKeys: $showKeys) } }
@@ -74,8 +74,9 @@ struct ViewerWindow: View {
                 // windows are not brought back at the next launch (a crash or a forced quit would otherwise reopen them all, empty)
                 w?.isRestorable = false
             })
-            .focusedSceneObject(state)
+            .focusedSceneValue(\.chilState, state)
             .onAppear {
+                state.start()
                 AppPrefs.shared.add(state)
                 // at most one empty window: a later empty one (New Window, or one brought back from before) closes and the earlier one comes forward
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -119,6 +120,15 @@ struct WindowReader: NSViewRepresentable {
         init(_ f: @escaping (NSWindow?) -> Void) { found = f; super.init(frame: .zero) }
         required init?(coder: NSCoder) { nil }
         override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); let w = window; DispatchQueue.main.async { self.found(w) } }
+    }
+}
+
+/// The state of the viewer window in front, for the menus.
+struct ChilStateKey: FocusedValueKey { typealias Value = AppState }
+extension FocusedValues {
+    var chilState: AppState? {
+        get { self[ChilStateKey.self] }
+        set { self[ChilStateKey.self] = newValue }
     }
 }
 

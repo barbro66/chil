@@ -1,19 +1,19 @@
 import Foundation
 import CoreGraphics
 
-struct Still: Identifiable {
+struct Still: Identifiable, Equatable {
     let id: Int
     var t: Double
     var box: CGRect?
     var caption: String
 }
 
-struct TierRow {
+struct TierRow: Equatable {
     var who: String
     var text: String
 }
 
-struct TLine: Identifiable {
+struct TLine: Identifiable, Equatable {
     let id: Int
     var t0: Double
     var t1: Double
@@ -40,14 +40,14 @@ struct TLine: Identifiable {
     }
 }
 
-struct Extract: Identifiable {
+struct Extract: Identifiable, Equatable {
     let id: Int
     var title: String
     var t0: Double
     var t1: Double
 }
 
-struct TEvent {
+struct TEvent: Equatable {
     var track: String
     var t0: Double
     var t1: Double
@@ -55,12 +55,14 @@ struct TEvent {
 }
 
 /// A row of the detailed timeline. kind: t talk, g/p/o conduct (three tints).
-struct Track: Identifiable {
+struct Track: Identifiable, Equatable {
     let id: String
     var kind: String
 }
 
-struct Transcript {
+/// Equatable, like the types in it, so that setting an unchanged transcript (a reload of a file that did not change) does not
+/// redraw the views that read it.
+struct Transcript: Equatable {
     var events: [TEvent] = []
     var tracks: [Track] = []
     var plain: String = ""           // the transcript without the time column, for copying

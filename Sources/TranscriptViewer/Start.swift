@@ -5,8 +5,8 @@ import AppKit
 /// What a window shows before a clip is open: a place to drop or open a video, and the recent clips.
 /// The viewer itself (video, controls, timelines, transcript) appears only once there is a clip to work on.
 struct StartView: View {
-    @EnvironmentObject var s: AppState
-    @ObservedObject private var prefs = AppPrefs.shared
+    @Environment(AppState.self) var s
+    @Bindable private var prefs = AppPrefs.shared
     @State private var dropping = false
     var recent: [String] { prefs.recents.filter { FileManager.default.fileExists(atPath: $0) } }
     var body: some View {
@@ -64,7 +64,7 @@ struct StartView: View {
 
 /// One recent clip: a still, its name and folder, its length, and what transcript it has.
 struct RecentRow: View {
-    @EnvironmentObject var s: AppState
+    @Environment(AppState.self) var s
     let path: String
     let among: [String]
     @State private var info: RecentInfo? = nil
