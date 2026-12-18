@@ -139,6 +139,7 @@ struct EditMenu: View {
                         let r = String(format: "moves %d  median gap %.1f ms  95%% %.1f ms  worst %.1f ms  over 100 ms: %d",
                                        sorted.count, sorted[sorted.count / 2] * 1000, sorted[Int(Double(sorted.count) * 0.95)] * 1000,
                                        (sorted.last ?? 0) * 1000, sorted.filter { $0 > 0.1 }.count)
+                            + "  at moves " + gaps.enumerated().filter { $0.element > 0.1 }.map { "\($0.offset) (\(Int($0.element * 1000)) ms)" }.joined(separator: ", ")
                         try? r.write(toFile: shot + ".txt", atomically: true, encoding: .utf8)
                         NSApplication.shared.terminate(nil)
                     }
