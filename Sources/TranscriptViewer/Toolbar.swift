@@ -7,12 +7,11 @@ struct ViewerToolbar: ToolbarContent {
     @Binding var showKeys: Bool
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Button { s.showMondada.toggle() } label: { OnOff(title: "Mondada", image: "text.justify.left", on: s.showMondada) }
+            // the icon echoes a Mondada conduct line: a mark, then the arrow of a movement that goes on
+            Button { s.showMondada.toggle() } label: { OnOff(title: "Mondada", text: "*-->", on: s.showMondada) }
                 .help("Mondada transcript: conduct lines and their timeline rows (Shift-Command-M)")
             Button { s.showStills.toggle() } label: { OnOff(title: "Stills", image: "photo.on.rectangle", on: s.showStills) }
                 .help("Stills beside the transcript (Shift-Command-K)")
-            Button { s.showWave.toggle() } label: { OnOff(title: "Waveform", image: "waveform", on: s.showWave) }
-                .help("The sound as a waveform under the timeline, with the pauses")
             Button { s.subtitles.toggle() } label: { OnOff(title: "Subtitles", image: "captions.bubble", on: s.subtitles) }
                 .help("Subtitles on the video (C)")
         }
@@ -30,7 +29,7 @@ struct ViewerToolbar: ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             Button { s.follow.toggle() } label: { OnOff(title: "Follow", image: "arrow.down.forward.and.arrow.up.backward", on: s.follow) }
                 .help("The transcript follows the video")
-            Button { s.openPlainText() } label: { Label("Plain Text", systemImage: "doc.plaintext") }
+            Button { s.openPlainText() } label: { Label { Text("Plain Text") } icon: { OpensElsewhere(image: "doc.plaintext") } }
                 .disabled(s.transcript.lines.isEmpty && s.transcript.header.isEmpty)
                 .help("Open the transcript file in your text editor. Changes you save there show here at once (Command-E).")
             Button { s.startSharing() } label: { Label("Share", systemImage: s.server != nil ? "person.2.fill" : "person.2") }
@@ -98,12 +97,38 @@ struct KeysWindow: View {
     }
 }
 
-/// A toolbar switch that stays quiet: the symbol in the accent colour when on, plain when off (not a filled blue disc).
+/// A toolbar switch that plainly shows whether it is on: on, it sits in a soft accent-coloured box with its symbol in the
+/// accent colour; off, it is a plain grey symbol. (macOS's own toggle is a filled blue disc, which clashes with the red.)
 struct OnOff: View {
-    let title: String, image: String, on: Bool
+    let title: String
+    var image: String? = nil
+    var text: String? = nil
+    let on: Bool
     var body: some View {
-        Label(title, systemImage: image)
+        Label {
+            Text(title)
+        } icon: {
+            Group {
+                if let text { Text(text).font(.system(size: 11, weight: .bold, design: .monospaced)).fixedSize() }
+                else if let image { Image(systemName: image) }
+            }
             .foregroundStyle(on ? Th.acc : Th.mut)
-            .accessibilityValue(on ? "on" : "off")
+            .padding(.horizontal, 5).padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 5).fill(on ? Th.acc.opacity(0.14) : Color.clear))
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(on ? Th.acc.opacity(0.45) : Color.clear, lineWidth: 1))
+        }
+        .accessibilityValue(on ? "on" : "off")
+    }
+}
+
+/// An icon with a small arrow at its lower right: the button opens something in another app.
+struct OpensElsewhere: View {
+    let image: String
+    var body: some View {
+        Image(systemName: image)
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: "arrow.up.forward").font(.system(size: 7, weight: .heavy))
+                    .padding(1.5).background(Circle().fill(Th.bg)).offset(x: 4, y: 3)
+            }
     }
 }

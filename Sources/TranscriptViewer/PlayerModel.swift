@@ -67,7 +67,7 @@ final class AppState: ObservableObject {
     @Published var wave: [Float] = []          // the sound level, 100 values a second, for the waveform
     var wavePauses: [(Double, Double)] = []    // quiet stretches of 0.2 s or more, labelled with their length
     var waveTask: Task<Void, Never>?
-    @Published var showWave: Bool = (UserDefaults.standard.object(forKey: "showWave") as? Bool) ?? true { didSet { UserDefaults.standard.set(showWave, forKey: "showWave") } }
+    let showWave = true                        // the waveform is always shown under the timeline
     @Published var askRename = false
     // sharing on the local network (LocalShare.swift)
     var server: SessionServer?

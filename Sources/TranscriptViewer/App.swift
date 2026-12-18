@@ -8,6 +8,7 @@ struct TranscriptViewerApp: App {
     @ObservedObject private var prefs = AppPrefs.shared
     init() {
         UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")   // always start with one empty window, whatever was open last time
+        UserDefaults.standard.set(250, forKey: "NSInitialToolTipDelay")          // tooltips after a quarter of a second, not macOS's usual second or more
         NSApplication.shared.setActivationPolicy(.regular)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if let s = AppPrefs.shared.windows.first { selfTest(s) } }
     }
@@ -77,7 +78,6 @@ struct ViewMenu: View {
         Toggle("Mondada Transcript", isOn: $state.showMondada).keyboardShortcut("m", modifiers: [.command, .shift])
         Toggle("Translation", isOn: $state.showTranslation)
         Toggle("Thumbnail Timeline", isOn: $state.showFilm)
-        Toggle("Waveform", isOn: $state.showWave)
         Toggle("Stills", isOn: $state.showStills).keyboardShortcut("k", modifiers: [.command, .shift])
         Toggle("Large Stills", isOn: $state.largeStills).disabled(!state.showStills)
         Toggle("Subtitles", isOn: $state.subtitles)
