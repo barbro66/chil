@@ -58,6 +58,13 @@ enum LoopMode: String, CaseIterable, Identifiable {
     var follow = true
     var subtitles = true
     var message: String? = nil
+    // working in a shared folder (Shared.swift)
+    var readOnly = false
+    var others: [Editor] = []
+    var conflicts: [OtherVersion] = []
+    @ObservationIgnored var noteSince = Date()
+    @ObservationIgnored var noteWritten = Date()
+    @ObservationIgnored var conflictsLater: Set<String> = []
     var videoSize: CGSize = CGSize(width: 16, height: 9)
     var loopWindow: ClosedRange<Double>? = nil   // the part that repeats
     var playStart: Double = 0                    // where play last began: the last jump, or where Play was pressed
@@ -170,7 +177,7 @@ enum LoopMode: String, CaseIterable, Identifiable {
         }
         player.actionAtItemEnd = .pause
         // a slow look at the file as a safety net; the file-system watch below sees changes at once
-        let timer = Timer(timeInterval: 5.0, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checkSidecar() } }
+        let timer = Timer(timeInterval: 5.0, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checkSidecar(); self?.sharedCheck() } }
         RunLoop.main.add(timer, forMode: .common)       // also while a menu is open or the window is being resized
         watch = timer
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] ev in
@@ -215,6 +222,7 @@ enum LoopMode: String, CaseIterable, Identifiable {
 
     /// The window is closing: stop everything this clip has running. (A single window used to live until the app quit.)
     func close() {
+        sharedClosed()
         if server != nil { stopSharing() }
         if genRunning { cancelGenerate() }
         waveTask?.cancel(); waveTask = nil
@@ -309,6 +317,7 @@ enum LoopMode: String, CaseIterable, Identifiable {
                 self.message = "This file could not be opened as a video: \(error.localizedDescription)"
                 return
             }
+            self.sharedClosed()          // the clip shown before, if any
             self.videoURL = url
             self.genAdvice = ClipNotes.description(url)
             self.genNoTalk = ClipNotes.noTalk(url)
@@ -339,7 +348,7 @@ enum LoopMode: String, CaseIterable, Identifiable {
             else if FileManager.default.fileExists(atPath: side.path), ProcessInfo.processInfo.environment["TV_SNAPSHOT"] == nil { self.timeSidecarIfNeeded(video: url, side: side) }
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
             AppPrefs.shared.remember(url)
-            if ProcessInfo.processInfo.environment["TV_SNAPSHOT"] == nil { ChilLinks.shared.offerReturn(url) }
+            if ProcessInfo.processInfo.environment["TV_SNAPSHOT"] == nil { ChilLinks.shared.offerReturn(url); self.sharedOpened() }
         }
     }
 

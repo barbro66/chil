@@ -17,6 +17,7 @@ extension AppState {
     var sidecarName: String { sidecarURL?.lastPathComponent ?? "the .txt file" }
 
     func generate() {
+        if blockedReadOnly() { return }
         guard !genRunning, let video = videoURL, let side = sidecarURL else { return }
         if !genMondada { generateWords(); return }
         if let why = makerProblem { genError = why; return }
