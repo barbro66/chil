@@ -135,6 +135,7 @@ extension FocusedValues {
 /// Files opened from the Finder or with `open`: each goes to its own window.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Closing the last window quits Chil, as with a single-window app.
+    func applicationDidFinishLaunching(_ n: Notification) { ChilLinks.shared.start() }
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
     func application(_ app: NSApplication, open urls: [URL]) {
         for u in urls where u.isFileURL { AppPrefs.shared.open(u) }

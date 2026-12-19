@@ -28,7 +28,7 @@ enum ChilFile {
 
     /// Makes `dest` (a .chil) from a clip, its transcript beside it and its notes. On the same disk the video is cloned, so it
     /// takes no more room until one of them changes.
-    static func make(from clip: URL, to dest: URL) throws {
+    static func make(from clip: URL, to dest: URL, link: Bool = false) throws {
         let fm = FileManager.default
         guard fm.fileExists(atPath: clip.path) else { throw WordsError("The clip \(clip.lastPathComponent) was not found.") }
         if dest.standardizedFileURL == package(of: clip)?.standardizedFileURL { return }   // already this Chil file
@@ -38,9 +38,20 @@ enum ChilFile {
             try fm.copyItem(at: clip, to: tmp.appendingPathComponent(clip.lastPathComponent))
             let side = clip.deletingPathExtension().appendingPathExtension("txt")
             if fm.fileExists(atPath: side.path) { try fm.copyItem(at: side, to: tmp.appendingPathComponent(side.lastPathComponent)) }
-            try writeNotes(description: ClipNotes.description(clip), noTalk: ClipNotes.noTalk(clip), in: tmp)
+            try writeNotes(description: ClipNotes.description(clip), noTalk: ClipNotes.noTalk(clip), in: tmp, source: clip)
             if fm.fileExists(atPath: dest.path) { _ = try fm.replaceItemAt(dest, withItemAt: tmp) } else { try fm.moveItem(at: tmp, to: dest) }
+            if link {
+                let inner = dest.appendingPathComponent(side.lastPathComponent)
+                DispatchQueue.main.async { ChilLinks.shared.link(inner: inner, plain: side) }
+            }
         } catch { try? fm.removeItem(at: tmp); throw error }
+    }
+
+    /// The clip the Chil file was made from, and its transcript, as they were on the Mac that made it.
+    static func source(in pkg: URL) -> (clip: URL, txt: URL)? {
+        guard let d = try? Data(contentsOf: pkg.appendingPathComponent("notes.json")),
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["source"] as? String else { return nil }
+        let c = URL(fileURLWithPath: p); return (c, c.deletingPathExtension().appendingPathExtension("txt"))
     }
 
     // the notes kept inside the file
@@ -49,8 +60,10 @@ enum ChilFile {
               let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return ("", false) }
         return (j["description"] as? String ?? "", j["noTalk"] as? Bool ?? false)
     }
-    static func writeNotes(description: String, noTalk: Bool, in pkg: URL) throws {
-        let j: [String: Any] = ["description": description, "noTalk": noTalk]
+    static func writeNotes(description: String, noTalk: Bool, in pkg: URL, source: URL? = nil) throws {
+        var j: [String: Any] = ["description": description, "noTalk": noTalk]
+        // where the Chil file was made from, so that a copy sent back can be brought into the original
+        if let s = source { j["source"] = s.path } else if let s = self.source(in: pkg) { j["source"] = s.clip.path }
         try JSONSerialization.data(withJSONObject: j, options: [.prettyPrinted, .sortedKeys]).write(to: pkg.appendingPathComponent("notes.json"), options: .atomic)
     }
 }
@@ -65,13 +78,21 @@ extension AppState {
         p.allowedContentTypes = [ChilFile.type]
         p.nameFieldStringValue = video.deletingPathExtension().lastPathComponent + ".chil"
         p.directoryURL = (ChilFile.package(of: video) ?? video).deletingLastPathComponent(); p.canCreateDirectories = true
+        let inPkg = ChilFile.package(of: video) != nil
+        let box = NSButton(checkboxWithTitle: "Keep \(video.deletingPathExtension().lastPathComponent).txt beside the clip too, and keep the two the same", target: nil, action: nil)
+        box.state = ChilLinks.keep && !inPkg ? .on : .off; box.isEnabled = !inPkg
+        let acc = NSView(frame: NSRect(x: 0, y: 0, width: 520, height: 34)); box.frame = NSRect(x: 16, y: 8, width: 500, height: 20); acc.addSubview(box)
+        p.accessoryView = acc
         guard p.runModal() == .OK, var dest = p.url else { return }
+        let link = box.state == .on
+        if !inPkg { ChilLinks.keep = link }
         if !ChilFile.isChil(dest) { dest.appendPathExtension(ChilFile.ext) }
         trimBusy = true; trimMessage = "Saving \(dest.lastPathComponent)."
         Task { @MainActor in
             do {
-                try await Task.detached { try ChilFile.make(from: video, to: dest) }.value
-                trimMessage = "Saved \(dest.lastPathComponent). This window still shows the clip as it was; open the Chil file to work in it."
+                try await Task.detached { try ChilFile.make(from: video, to: dest, link: link) }.value
+                trimMessage = link ? "Saved \(dest.lastPathComponent). It and \(video.deletingPathExtension().lastPathComponent).txt are kept the same: an edit in either is copied to the other while Chil is open."
+                    : "Saved \(dest.lastPathComponent). This window still shows the clip as it was; open the Chil file to work in it."
                 NSWorkspace.shared.activateFileViewerSelecting([dest])
             } catch { trimMessage = "The Chil file was not saved: \(error.localizedDescription)" }
             trimBusy = false

@@ -25,7 +25,7 @@ import UniformTypeIdentifiers
     /// Saves clip.chil beside the clip; says what went wrong, if anything. A clip already in a Chil file has its edits there.
     static func saveChil(_ clip: URL) -> String? {
         guard ChilFile.package(of: clip) == nil else { return nil }
-        do { try ChilFile.make(from: clip, to: clip.deletingPathExtension().appendingPathExtension(ChilFile.ext)); return nil }
+        do { try ChilFile.make(from: clip, to: clip.deletingPathExtension().appendingPathExtension(ChilFile.ext), link: ChilLinks.keep); return nil }
         catch { return "The Chil file was not saved: \(error.localizedDescription)" }
     }
     var mondada: Bool = (UserDefaults.standard.object(forKey: "genMondada") as? Bool) ?? true { didSet { UserDefaults.standard.set(mondada, forKey: "genMondada") } }
@@ -280,6 +280,11 @@ struct BatchWindow: View {
             Toggle("Make new transcripts for clips that have one (the old one is kept, ending in .previous.txt)", isOn: $b.replace).disabled(b.running)
             Toggle("Also save a Chil file beside each clip, to send to a collaborator", isOn: $b.chil).disabled(b.running)
                 .help("clip.chil holds the video, its transcript and its description in one file. Chil opens it with a double-click and saves edits inside it. It holds the whole recording.")
+            if b.chil {
+                Toggle("Keep each Chil file and the .txt beside its clip the same", isOn: Binding(get: { ChilLinks.keep }, set: { ChilLinks.keep = $0; b.tick += 1 }))
+                    .disabled(b.running).padding(.leading, 20)
+                    .help("An edit to either, in Chil or elsewhere, is copied to the other while Chil is open. Off: the Chil file is a copy made once.")
+            }
             if let p = b.problem { Text(p).font(Th.ui(13)).foregroundStyle(Th.acc).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
             HStack {
                 Text(summary).font(Th.ui(12)).foregroundStyle(Th.mut)

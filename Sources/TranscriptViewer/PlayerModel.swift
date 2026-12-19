@@ -339,6 +339,7 @@ enum LoopMode: String, CaseIterable, Identifiable {
             else if FileManager.default.fileExists(atPath: side.path), ProcessInfo.processInfo.environment["TV_SNAPSHOT"] == nil { self.timeSidecarIfNeeded(video: url, side: side) }
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
             AppPrefs.shared.remember(url)
+            if ProcessInfo.processInfo.environment["TV_SNAPSHOT"] == nil { ChilLinks.shared.offerReturn(url) }
         }
     }
 
