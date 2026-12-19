@@ -54,6 +54,7 @@ struct ChilCommands: Commands {
             Button("Generate Transcript…") { if let s = state { if s.transcript.lines.isEmpty { s.askGenerate = true } else { s.askRegenerate = true } } }
                 .keyboardShortcut("g", modifiers: [.command, .shift]).disabled(state?.videoURL == nil || state?.genRunning == true)
             Button("Batch Transcripts…") { openWindow(id: "batch") }
+            Button("Save as Chil File…") { state?.saveChilFile() }.disabled(state?.videoURL == nil || state?.trimBusy == true || state?.genRunning == true)
         }
         CommandGroup(replacing: .printItem) {
             let empty = state?.transcript.lines.isEmpty ?? true
@@ -111,9 +112,9 @@ struct EditMenu: View {
 /// Open Video: into this window when it is empty, otherwise into a new one.
 @MainActor func openPanel(_ state: AppState?) {
     let p = NSOpenPanel()
-    p.allowedContentTypes = [.movie, .video, .mpeg4Movie, .quickTimeMovie]
+    p.allowedContentTypes = [.movie, .video, .mpeg4Movie, .quickTimeMovie, ChilFile.type]
     p.allowsMultipleSelection = false
-    p.message = "Choose a video. Its transcript is the .txt file of the same name beside it."
+    p.message = "Choose a video or a Chil file. A video's transcript is the .txt file of the same name beside it."
     if p.runModal() == .OK, let u = p.url { AppPrefs.shared.open(u, preferring: state) }
 }
 

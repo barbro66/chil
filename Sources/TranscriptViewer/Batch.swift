@@ -20,6 +20,14 @@ import UniformTypeIdentifiers
     var problem: String? = nil            // why the whole batch stopped, or could not start
     /// On: clips that have a transcript already get a new one. Off: they are left as they are.
     var replace = UserDefaults.standard.bool(forKey: "batchReplace") { didSet { UserDefaults.standard.set(replace, forKey: "batchReplace") } }
+    /// On: a Chil file (clip.chil, the video with its transcript and description) is saved beside each clip that has a transcript.
+    var chil = UserDefaults.standard.bool(forKey: "batchChil") { didSet { UserDefaults.standard.set(chil, forKey: "batchChil") } }
+    /// Saves clip.chil beside the clip; says what went wrong, if anything. A clip already in a Chil file has its edits there.
+    static func saveChil(_ clip: URL) -> String? {
+        guard ChilFile.package(of: clip) == nil else { return nil }
+        do { try ChilFile.make(from: clip, to: clip.deletingPathExtension().appendingPathExtension(ChilFile.ext)); return nil }
+        catch { return "The Chil file was not saved: \(error.localizedDescription)" }
+    }
     var mondada: Bool = (UserDefaults.standard.object(forKey: "genMondada") as? Bool) ?? true { didSet { UserDefaults.standard.set(mondada, forKey: "genMondada") } }
     var language: String = UserDefaults.standard.string(forKey: "genLanguage") ?? NativeWords.defaultLanguage { didSet { UserDefaults.standard.set(language, forKey: "genLanguage") } }
 
@@ -42,10 +50,13 @@ import UniformTypeIdentifiers
         for u in urls {
             var dir: ObjCBool = false
             guard fm.fileExists(atPath: u.path, isDirectory: &dir) else { continue }
+            if ChilFile.isChil(u) { let v = ChilFile.video(in: u); if v != u { found.append(v) }; continue }
             if dir.boolValue {
                 let e = fm.enumerator(at: u, includingPropertiesForKeys: [.contentTypeKey], options: [.skipsHiddenFiles, .skipsPackageDescendants])
                 var inside: [URL] = []
-                while let f = e?.nextObject() as? URL { if isVideo(f) { inside.append(f) } }
+                while let f = e?.nextObject() as? URL {
+                    if ChilFile.isChil(f) { let v = ChilFile.video(in: f); if v != f { inside.append(v) } } else if isVideo(f) { inside.append(f) }
+                }
                 found += inside.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
             } else if isVideo(u) { found.append(u) }
         }
@@ -114,7 +125,11 @@ import UniformTypeIdentifiers
         if AppPrefs.shared.windows.contains(where: { $0.videoURL?.standardizedFileURL == item.url && ($0.genRunning || $0.editing != nil) }) {
             set(item.id, .skipped("Its window is making or editing its transcript.")); next(); return
         }
-        if !replace, FileManager.default.fileExists(atPath: side.path) { set(item.id, .skipped("It has a transcript already.")); next(); return }
+        if !replace, FileManager.default.fileExists(atPath: side.path) {
+            let bad = chil ? Self.saveChil(item.url) : nil
+            set(item.id, bad.map { .failed($0) } ?? .skipped("It has a transcript already." + (chil && ChilFile.package(of: item.url) == nil ? " Chil file saved." : "")))
+            next(); return
+        }
         set(item.id, .running("Starting"))
         if mondadaNow { runMondada(item, side) } else { runWords(item, side) }
     }
@@ -124,7 +139,7 @@ import UniformTypeIdentifiers
         process = nil; task = nil
         if stopping { set(item.id, .stopped); finish(); return }
         if ok {
-            set(item.id, .done)
+            if chil, let bad = Self.saveChil(item.url) { set(item.id, .failed(bad)) } else { set(item.id, .done) }
             for w in AppPrefs.shared.windows where w.videoURL?.standardizedFileURL == item.url && w.editing == nil { w.reloadTranscript() }
         } else {
             let text = why ?? "The transcript was not made."
@@ -263,6 +278,8 @@ struct BatchWindow: View {
                 ForEach(NativeWords.languages, id: \.id) { Text($0.name).tag($0.id) }
             }.frame(maxWidth: 320).disabled(b.running)
             Toggle("Make new transcripts for clips that have one (the old one is kept, ending in .previous.txt)", isOn: $b.replace).disabled(b.running)
+            Toggle("Also save a Chil file beside each clip, to send to a collaborator", isOn: $b.chil).disabled(b.running)
+                .help("clip.chil holds the video, its transcript and its description in one file. Chil opens it with a double-click and saves edits inside it. It holds the whole recording.")
             if let p = b.problem { Text(p).font(Th.ui(13)).foregroundStyle(Th.acc).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
             HStack {
                 Text(summary).font(Th.ui(12)).foregroundStyle(Th.mut)
@@ -340,7 +357,7 @@ struct BatchWindow: View {
         switch item.status {
         case .waiting: return "Waiting"
         case .running(let t): return t
-        case .done: return "Saved as " + BatchRun.sidecar(of: item.url).lastPathComponent
+        case .done: return "Saved as " + BatchRun.sidecar(of: item.url).lastPathComponent + (b.chil && ChilFile.package(of: item.url) == nil ? " and " + item.url.deletingPathExtension().lastPathComponent + ".chil" : "")
         case .skipped(let t): return "Left as it was. " + t
         case .failed(let t): return "Not made. " + t
         case .stopped: return "Stopped"

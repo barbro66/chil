@@ -290,6 +290,7 @@ enum LoopMode: String, CaseIterable, Identifiable {
     }
 
     func open(_ url: URL) {
+        let url = ChilFile.video(in: url.standardizedFileURL)      // a Chil file opens the clip inside it
         opening = true
         Task { @MainActor in
             defer { self.opening = false }
