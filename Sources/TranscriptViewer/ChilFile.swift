@@ -12,6 +12,8 @@ enum ChilFile {
     static let type = UTType(exportedAs: "dk.ku.di.transcriptviewer.chil", conformingTo: .package)
 
     static func isChil(_ u: URL) -> Bool { u.pathExtension.lowercased() == ext }
+    /// The Chil file has its video in it (not one being made, or a stray folder of that name).
+    static func isComplete(_ pkg: URL) -> Bool { video(in: pkg) != pkg }
     /// The clip is inside a Chil file: the file itself.
     static func package(of clip: URL) -> URL? { isChil(clip.deletingLastPathComponent()) ? clip.deletingLastPathComponent() : nil }
 
@@ -27,24 +29,29 @@ enum ChilFile {
     }
 
     /// Makes `dest` (a .chil) from a clip, its transcript beside it and its notes. On the same disk the video is cloned, so it
-    /// takes no more room until one of them changes.
+    /// takes no more room until one of them changes. It is made where it will stay: a hidden folder renamed into place is
+    /// seen by cloud folders (Nextcloud, iCloud, Dropbox) as a clash of names, and they set one copy aside as "name 2".
     static func make(from clip: URL, to dest: URL, link: Bool = false) throws {
         let fm = FileManager.default
         guard fm.fileExists(atPath: clip.path) else { throw WordsError("The clip \(clip.lastPathComponent) was not found.") }
         if dest.standardizedFileURL == package(of: clip)?.standardizedFileURL { return }   // already this Chil file
-        let tmp = dest.deletingLastPathComponent().appendingPathComponent(".\(dest.lastPathComponent).\(UUID().uuidString.prefix(6))")
-        try fm.createDirectory(at: tmp, withIntermediateDirectories: false)
+        let side = clip.deletingPathExtension().appendingPathExtension("txt")
+        // saving over a Chil file: the old one goes to the Trash
+        if fm.fileExists(atPath: dest.path) {
+            ChilLinks.drop(inside: dest)
+            try fm.trashItem(at: dest, resultingItemURL: nil)
+        }
+        try fm.createDirectory(at: dest, withIntermediateDirectories: false)
         do {
-            try fm.copyItem(at: clip, to: tmp.appendingPathComponent(clip.lastPathComponent))
-            let side = clip.deletingPathExtension().appendingPathExtension("txt")
-            if fm.fileExists(atPath: side.path) { try fm.copyItem(at: side, to: tmp.appendingPathComponent(side.lastPathComponent)) }
-            try writeNotes(description: ClipNotes.description(clip), noTalk: ClipNotes.noTalk(clip), in: tmp, source: clip)
-            if fm.fileExists(atPath: dest.path) { _ = try fm.replaceItemAt(dest, withItemAt: tmp) } else { try fm.moveItem(at: tmp, to: dest) }
+            // the notes first, the video last: a Chil file without its video is never taken for a finished one
+            try writeNotes(description: ClipNotes.description(clip), noTalk: ClipNotes.noTalk(clip), in: dest, source: clip)
+            if fm.fileExists(atPath: side.path) { try fm.copyItem(at: side, to: dest.appendingPathComponent(side.lastPathComponent)) }
+            try fm.copyItem(at: clip, to: dest.appendingPathComponent(clip.lastPathComponent))
             if link {
                 let inner = dest.appendingPathComponent(side.lastPathComponent)
                 DispatchQueue.main.async { ChilLinks.shared.link(inner: inner, plain: side) }
             }
-        } catch { try? fm.removeItem(at: tmp); throw error }
+        } catch { try? fm.removeItem(at: dest); throw error }
     }
 
     /// The clip the Chil file was made from, and its transcript, as they were on the Mac that made it.

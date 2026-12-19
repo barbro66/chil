@@ -18,6 +18,11 @@ import AppKit
     nonisolated static func set(_ inner: URL, _ plain: URL?) {
         var a = all; a[inner.path] = plain?.path; UserDefaults.standard.set(a, forKey: "chilLinks")
     }
+    /// Removes the links of a Chil file that is about to be replaced.
+    nonisolated static func drop(inside pkg: URL) {
+        var a = all; for k in a.keys where URL(fileURLWithPath: k).deletingLastPathComponent().path == pkg.path { a[k] = nil }
+        UserDefaults.standard.set(a, forKey: "chilLinks")
+    }
     /// The Chil file linked to this plain transcript, if any.
     nonisolated static func package(linkedTo plain: URL) -> URL? {
         all.first { $0.value == plain.path }.map { URL(fileURLWithPath: $0.key).deletingLastPathComponent() }
@@ -49,6 +54,8 @@ import AppKit
             // the Chil file or the clip's folder is gone: the link goes too
             guard fm.fileExists(atPath: inner.deletingLastPathComponent().path), fm.fileExists(atPath: plain.deletingLastPathComponent().path) else { Self.set(inner, nil); continue }
             if busy(inner) || busy(plain) { continue }      // a transcript is being made: wait until it is done
+            // only a Chil file with its video in it is written to: never a folder that a cloud folder or a copy left half made
+            if !ChilFile.isComplete(inner.deletingLastPathComponent()) { continue }
             let a = try? Data(contentsOf: inner), b = try? Data(contentsOf: plain)
             let sa = stamp(inner), sb = stamp(plain)
             if a == b { seen[ip] = sa; seen[pp] = sb; continue }
