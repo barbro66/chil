@@ -25,6 +25,7 @@ Status: an early version, used by a few people. Expect faults. The iPad app is n
 - Makes a talk-only transcript on the Mac, with the speech recognition in macOS or with Whisper (downloaded once, then run on the Mac).
 - Can tell speakers apart by voice and mark overlapping talk with square brackets, also on the Mac. A letter is a voice, not a person, and the words of the quieter voice in an overlap are often missing.
 - Makes a first-pass Mondada transcript (speakers, embodied conduct, stills) with a language model.
+- Makes transcripts for many clips in one run (File, Batch Transcripts). Add clips or folders of clips; each transcript is saved beside its clip under the same name, ending in .txt. Clips that have a transcript are left alone unless you ask for new ones, and a transcript that is replaced is kept, ending in .previous.txt. For Mondada transcripts the app asks once for the whole batch before anything is sent.
 
 ## iPad and iPhone version
 

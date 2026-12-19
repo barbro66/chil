@@ -4,7 +4,8 @@ import AppKit
 /// Making a transcript: the app runs Tools/generate.sh, which prepares the clip, has Claude write the transcript,
 /// and saves it as the .txt file beside the video. The script reports its progress as "STEP n/5 text" lines.
 extension AppState {
-    var toolsURL: URL? {
+    var toolsURL: URL? { Self.toolsURLNow }
+    static var toolsURLNow: URL? {
         if let p = ProcessInfo.processInfo.environment["TV_TOOLS"] { return URL(fileURLWithPath: p) }
         if let r = Bundle.main.resourceURL?.appendingPathComponent("Tools"), FileManager.default.fileExists(atPath: r.appendingPathComponent("generate.sh").path) { return r }
         return nil

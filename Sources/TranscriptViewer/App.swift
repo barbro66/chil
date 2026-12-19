@@ -21,6 +21,9 @@ struct TranscriptViewerApp: App {
         // files opened from the Finder go through AppDelegate, which picks the window; SwiftUI must not make one of its own for them
         .handlesExternalEvents(matching: [])
         .commands { ChilCommands() }
+        Window("Batch Transcripts", id: "batch") { BatchWindow() }
+            .defaultSize(width: 680, height: 620)
+            .handlesExternalEvents(matching: [])
         Window("Keyboard Shortcuts", id: "keys") { KeysWindow() }
             .windowResizability(.contentSize)
             .handlesExternalEvents(matching: [])      // an opened file must never land here
@@ -50,6 +53,7 @@ struct ChilCommands: Commands {
             Divider()
             Button("Generate Transcript…") { if let s = state { if s.transcript.lines.isEmpty { s.askGenerate = true } else { s.askRegenerate = true } } }
                 .keyboardShortcut("g", modifiers: [.command, .shift]).disabled(state?.videoURL == nil || state?.genRunning == true)
+            Button("Batch Transcripts…") { openWindow(id: "batch") }
         }
         CommandGroup(replacing: .printItem) {
             let empty = state?.transcript.lines.isEmpty ?? true
