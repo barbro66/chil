@@ -33,10 +33,15 @@ mkdir -p "$WORK/cu" "$WORK/tools" || fail "Could not make the work folder."
 echo "work folder: $WORK"
 
 step 1 "Reading the clip: words, silences and frames"
-rm -rf "$WORK/sheets" "$WORK"/asr_*.json "$WORK/asr.txt" "$WORK"/*.wav "$WORK/sound.m4a"
+rm -rf "$WORK/sheets" "$WORK"/asr_*.json "$WORK/asr.txt" "$WORK"/*.wav "$WORK/sound.m4a" "$WORK/motion.txt"
 "$APPBIN" --prep "$VIDEO" "$WORK" "$LANGUAGE" 2>&1 | grep --line-buffered -v '^$' | tee "$WORK/prep.log"
 grep -q '^FAILED ' "$WORK/prep.log" && fail "$(grep '^FAILED ' "$WORK/prep.log" | head -1 | cut -c8-)"
-[ -s "$WORK/asr.txt" ] || fail "Speech recognition gave no words."
+# no talk: the analyst says so, or no words were recognised. The transcript then describes the conduct alone.
+NOTALK="${TV_NOTALK:-}"
+if [ "$(grep -m1 '^words: ' "$WORK/prep.log" | cut -c8-)" = 0 ]; then
+  [ "$MODE" = talk ] && fail "No words were recognised in this clip. For a clip without talk, make a Mondada transcript: it describes the conduct."
+  NOTALK=1; echo "No words were recognised: the transcript describes the conduct alone"
+fi
 ls "$WORK/sheets" 2>/dev/null | grep -q jpg || fail "No frames could be cut from the video."
 # the words alone are shown at once; the full transcript replaces them later
 if [ -f "$OUT" ]; then mv "$OUT" "${OUT%.txt}.previous.txt"; fi
@@ -44,7 +49,7 @@ if [ "$MODE" = talk ]; then
   "$PY" "$TOOLS/quick.py" "$WORK" "$OUT" --final || fail "The transcript file could not be written."
   echo "DONE $OUT"; exit 0
 fi
-"$PY" "$TOOLS/quick.py" "$WORK" "$OUT" && echo "DRAFT $OUT"
+[ -z "$NOTALK" ] && "$PY" "$TOOLS/quick.py" "$WORK" "$OUT" && echo "DRAFT $OUT"
 
 cp "$TOOLS/method.md" "$TOOLS/spec-format.md" "$TOOLS/example-spec.py" "$TOOLS/gen.py" "$WORK/tools/"
 q() { printf '%q' "$1"; }
@@ -74,12 +79,14 @@ fi
 # the analyst's advice, if any, goes after the standing instructions
 PROMPT="$WORK/prompt.md"
 cp "$TOOLS/prompt.md" "$PROMPT"
+[ -n "$NOTALK" ] && cat "$TOOLS/notalk.md" >> "$PROMPT"
 if [ -n "${TV_ADVICE:-}" ]; then
-  printf '\n\n## Advice from the analyst for this clip\n\nThe person who asked for this transcript gives the advice below. Follow it: it can name the participants, say what to attend to, and give terms to use. It does not change the rules above: describe only what you have seen in a frame, and keep the conventions.\n\n%s\n' "$TV_ADVICE" >> "$PROMPT"
+  printf '\n\n## Description and advice from the analyst for this clip\n\nThe person who asked for this transcript describes the clip below. Follow it: it can name the participants, describe the setting and the activity, say what to attend to, and give terms to use. It does not change the rules above: describe only what you have seen in a frame, and keep the conventions.\n\n%s\n' "$TV_ADVICE" >> "$PROMPT"
   printf '%s\n' "$TV_ADVICE" > "$WORK/advice.txt"
 fi
 
-step 2 "The words are shown. $WHO now studies the frames and adds speakers, conduct and stills (the long step)"
+if [ -n "$NOTALK" ]; then step 2 "$WHO now studies the frames and describes the conduct (the long step)"
+else step 2 "The words are shown. $WHO now studies the frames and adds speakers, conduct and stills (the long step)"; fi
 cd "$WORK" || fail "work folder"
 ask() {
   if [ "$PROVIDER" = cli ]; then

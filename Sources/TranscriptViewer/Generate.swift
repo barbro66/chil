@@ -26,8 +26,7 @@ extension AppState {
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
         p.arguments = [tools.appendingPathComponent("generate.sh").path, video.path, side.path, genMondada ? "mondada" : "talk"]
         var env = makerEnvironment(); env["TV_LANGUAGE"] = genLanguage
-        let advice = genAdvice.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !advice.isEmpty { env["TV_ADVICE"] = String(advice.prefix(4000)) }
+        env.merge(ClipNotes.environment(video, description: genAdvice, noTalk: genNoTalk)) { $1 }
         if maker == .openai, UserDefaults.standard.bool(forKey: "sendSound") { env["TV_SEND_SOUND"] = "1" }
         if let exe = Bundle.main.executablePath { env["TV_APPBIN"] = exe }
         genNeedsPython = false
@@ -186,7 +185,9 @@ struct GenerateChoice: View {
             }.font(Th.ui(13)).frame(maxWidth: 300, alignment: .leading)
                 .help("The language spoken in the clip")
             if s.genMondada {
-                Text("Advice for the Mondada transcript (optional)").font(Th.ui(13)).foregroundStyle(Th.fg).padding(.top, 4)
+                Toggle(isOn: $b.genNoTalk) { Text("No talk in this clip: describe the conduct only").font(Th.ui(13)).foregroundStyle(Th.fg) }.toggleStyle(.checkbox)
+                    .help("For a silent clip, or one with only stray sounds. A clip in which no words are recognised is treated this way anyway.")
+                Text("Description of the clip and advice (optional)").font(Th.ui(13)).foregroundStyle(Th.fg).padding(.top, 4)
                 TextEditor(text: $b.genAdvice)
                     .help("Advice for the model: who is who, what to watch closely, what to leave out, terms to use")
                     .font(Th.ui(13)).frame(height: 76)
@@ -197,7 +198,7 @@ struct GenerateChoice: View {
                                 .font(Th.ui(13)).foregroundStyle(Th.mut).padding(.horizontal, 5).padding(.vertical, 1).allowsHitTesting(false)
                         }
                     }
-                Text("Kept for this clip. It goes to \(s.maker.who) with the request.").font(Th.ui(12)).foregroundStyle(Th.mut)
+                Text("Kept for this clip, and used by Batch Transcripts too. It goes to \(s.maker.who) with the request.").font(Th.ui(12)).foregroundStyle(Th.mut)
             }
             if s.genMondada, let why = s.makerProblem {
                 Text(why).font(Th.ui(13)).foregroundStyle(Th.fg).fixedSize(horizontal: false, vertical: true)

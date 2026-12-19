@@ -51,6 +51,19 @@ import UniformTypeIdentifiers
         }
         for f in found.map({ $0.standardizedFileURL }) where !items.contains(where: { $0.url == f }) { items.append(Item(url: f)) }
     }
+    /// Changes a clip's description or no-talk setting, here and in its window if it is open.
+    func describe(_ clip: URL, _ text: String) {
+        ClipNotes.setDescription(text, for: clip)
+        for w in AppPrefs.shared.windows where w.videoURL?.standardizedFileURL == clip && w.genAdvice != text { w.genAdvice = text }
+        tick += 1
+    }
+    func setNoTalk(_ clip: URL, _ on: Bool) {
+        ClipNotes.setNoTalk(on, for: clip)
+        for w in AppPrefs.shared.windows where w.videoURL?.standardizedFileURL == clip && w.genNoTalk != on { w.genNoTalk = on }
+        tick += 1
+    }
+    var tick = 0      // goes up when a clip's notes change, so the rows redraw
+
     func remove(_ ids: Set<UUID>) { items.removeAll { ids.contains($0.id) && !isRunning($0) } }
     func clearFinished() { items.removeAll { $0.status.finished } }
     private func isRunning(_ i: Item) -> Bool { if case .running = i.status { return true }; return false }
@@ -140,7 +153,7 @@ import UniformTypeIdentifiers
                 let id = item.id
                 let words = try await NativeWords.recognise(video: item.url, language: lang) { t in DispatchQueue.main.async { self.set(id, .running(t)) } }
                 try Task.checkCancellation()
-                if words.isEmpty { throw WordsError("No words were recognised. Check that the language (\(NativeWords.name(lang))) is right.") }
+                if words.isEmpty { throw WordsError("No words were recognised. Check that the language (\(NativeWords.name(lang))) is right. For a clip without talk, make a Mondada transcript: it describes the conduct.") }
                 why = Self.write(NativeWords.sidecar(words: words, videoName: item.url.lastPathComponent, duration: dur, size: size, language: lang), to: side)
             } catch { why = error.localizedDescription }
             await MainActor.run { self.ended(item, ok: why == nil, why) }
@@ -164,11 +177,7 @@ import UniformTypeIdentifiers
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
         p.arguments = [tools.appendingPathComponent("generate.sh").path, item.url.path, side.path, "mondada"]
         var env = AppState.makerEnvironmentNow(); env["TV_LANGUAGE"] = language
-        // the advice written for this clip in its window, if any
-        let kept = UserDefaults.standard.dictionary(forKey: "genAdvice") as? [String: String] ?? [:]
-        if let a = kept[item.url.path]?.trimmingCharacters(in: .whitespacesAndNewlines), !a.isEmpty {      // stored under the path as its window opened it
-            env["TV_ADVICE"] = String(a.prefix(4000))
-        }
+        env.merge(ClipNotes.environment(item.url)) { $1 }      // this clip's description and no-talk setting
         if AppState.makerNow == .openai, UserDefaults.standard.bool(forKey: "sendSound") { env["TV_SEND_SOUND"] = "1" }
         if let exe = Bundle.main.executablePath { env["TV_APPBIN"] = exe }
         p.environment = env
@@ -237,7 +246,8 @@ struct BatchWindow: View {
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(dropping ? Th.acc : Color.clear, lineWidth: 2))
             .dropDestination(for: URL.self) { urls, _ in b.add(urls); return true } isTargeted: { dropping = $0 }
             .onDeleteCommand { b.remove(picked); picked = [] }
-            .frame(minHeight: 220)
+            .frame(minHeight: 200)
+            notes
             HStack(spacing: 8) {
                 Button("Add Clips…") { addPanel() }
                 Button("Remove") { b.remove(picked); picked = [] }.disabled(picked.isEmpty)
@@ -247,7 +257,7 @@ struct BatchWindow: View {
             Divider()
             Toggle("Mondada transcript: speakers, embodied conduct and stills, by \(AppState.makerNow.who)", isOn: $b.mondada).disabled(b.running)
                 .help("On: frames and words are sent to the service chosen in Settings, after you agree. Off: the talk only, made on this Mac.")
-            Text(b.mondada ? "Each clip takes several minutes. Advice written for a clip in its own window is used for it." : "The talk only, made on this Mac. Nothing is sent anywhere. Speech recognition and speaker detection are set in a clip's Generate Transcript window.")
+            Text(b.mondada ? "Each clip takes several minutes. Each clip's description goes with it, and a clip marked No talk, or in which no words are recognised, gets a transcript of its conduct alone." : "The talk only, made on this Mac. Nothing is sent anywhere. Speech recognition and speaker detection are set in a clip's Generate Transcript window.")
                 .font(Th.ui(12)).foregroundStyle(Th.mut).fixedSize(horizontal: false, vertical: true)
             Picker("Language of the talk", selection: $b.language) {
                 ForEach(NativeWords.languages, id: \.id) { Text($0.name).tag($0.id) }
@@ -264,6 +274,37 @@ struct BatchWindow: View {
         .padding(20).frame(minWidth: 560, minHeight: 480)
     }
 
+    /// The description and no-talk setting of the clip that is selected.
+    @ViewBuilder var notes: some View {
+        let _ = b.tick
+        let one = picked.count == 1 ? b.items.first { picked.contains($0.id) } : nil
+        VStack(alignment: .leading, spacing: 6) {
+            if let item = one {
+                HStack {
+                    Text("Description of \(item.url.lastPathComponent)").font(Th.ui(13, .semibold))
+                    Spacer()
+                    Toggle("No talk in this clip: describe the conduct only", isOn: Binding(get: { ClipNotes.noTalk(item.url) }, set: { b.setNoTalk(item.url, $0) }))
+                        .toggleStyle(.checkbox).font(Th.ui(12)).disabled(isRunning(item))
+                        .help("For a silent clip, or one with only stray sounds. A clip in which no words are recognised is treated this way anyway.")
+                }
+                TextEditor(text: Binding(get: { ClipNotes.description(item.url) }, set: { b.describe(item.url, $0) }))
+                    .font(Th.ui(13)).frame(height: 70).disabled(isRunning(item))
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Th.rule))
+                    .overlay(alignment: .topLeading) {
+                        if ClipNotes.description(item.url).isEmpty {
+                            Text("Who is who, the setting and the activity, what to watch closely, what to leave out. For example: the nurse (NUR) helps the patient (PAT) out of bed; follow their hands.")
+                                .font(Th.ui(13)).foregroundStyle(Th.mut).padding(.horizontal, 5).padding(.vertical, 1).allowsHitTesting(false)
+                        }
+                    }
+                Text("Kept for this clip, and shown in its own window too. It is sent only with a Mondada transcript.").font(Th.ui(11.5)).foregroundStyle(Th.mut)
+            } else {
+                Text(b.items.isEmpty ? "" : "Select a clip to describe it. A description helps with who is who and what to watch, and matters most for clips without talk.")
+                    .font(Th.ui(12)).foregroundStyle(Th.mut).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+    func isRunning(_ i: BatchRun.Item) -> Bool { if case .running = i.status { return true }; return false }
+
     var summary: String {
         let done = b.items.filter { $0.status == .done }.count, left = b.waiting
         return b.items.isEmpty ? "" : "\(done) made, \(left) waiting, \(b.items.count) in all"
@@ -277,6 +318,9 @@ struct BatchWindow: View {
                 Text(item.url.deletingLastPathComponent().path).font(Th.ui(11)).foregroundStyle(Th.mut).lineLimit(1).truncationMode(.head)
             }
             Spacer(minLength: 8)
+            let _ = b.tick
+            if ClipNotes.noTalk(item.url) { Text("no talk").font(Th.ui(11)).foregroundStyle(Th.mut).padding(.horizontal, 4).overlay(Capsule().stroke(Th.rule)) }
+            if !ClipNotes.description(item.url).isEmpty { Image(systemName: "text.bubble").foregroundStyle(Th.mut).help(ClipNotes.description(item.url)) }
             Text(text(item)).font(Th.ui(12)).foregroundStyle(Th.mut).lineLimit(2).multilineTextAlignment(.trailing).frame(maxWidth: 260, alignment: .trailing)
             if item.status == .done { Button("Open") { AppPrefs.shared.open(item.url) }.buttonStyle(.link).font(Th.ui(12)) }
         }

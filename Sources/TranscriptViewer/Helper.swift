@@ -140,8 +140,10 @@ enum Helper {
         try JSONSerialization.data(withJSONObject: meta).write(to: work.appendingPathComponent("meta.json"))
         print("clip: \(video.lastPathComponent), \(Int(dur)) s, \(Int(abs(r.width)))x\(Int(abs(r.height)))")
 
-        let words = try await NativeWords.recognise(video: video, language: language) { print($0) }
-        if words.isEmpty { throw WordsError("No words were recognised in this clip. Check that the language (\(NativeWords.name(language))) is right.") }
+        // a clip without sound, or without words, still gets its frames: its transcript then describes the conduct alone
+        let hasSound = !((try? await asset.loadTracks(withMediaType: .audio)) ?? []).isEmpty
+        let words = hasSound ? try await NativeWords.recognise(video: video, language: language) { print($0) } : []
+        if !hasSound { print("This clip has no sound track") }
         let list = words.map { w -> [String: Any] in
             var d: [String: Any] = ["w": w.w, "t0": (w.t0 * 100).rounded() / 100, "t1": (w.t1 * 100).rounded() / 100, "p": (w.p * 100).rounded() / 100]
             if let sp = w.sp { d["sp"] = SpeakerTurns.name(sp); d["ov"] = w.ov }
@@ -150,7 +152,7 @@ enum Helper {
         try JSONSerialization.data(withJSONObject: list).write(to: work.appendingPathComponent("asr_native.json"))
         let whisper = Recogniser.chosen == .whisper
         let told = words.contains { $0.sp != nil }
-        var txt = whisper ? "== Whisper speech recognition (\(NativeWords.name(language))). A word with ? after it was heard with low confidence. ==\n" : "== macOS speech recognition (\(NativeWords.name(language))) ==\n"
+        var txt = words.isEmpty ? (hasSound ? "== No words were recognised in this clip ==\n" : "== This clip has no sound track ==\n") : whisper ? "== Whisper speech recognition (\(NativeWords.name(language))). A word with ? after it was heard with low confidence. ==\n" : "== macOS speech recognition (\(NativeWords.name(language))) ==\n"
         if told { txt += "== Each line starts with the voice (A, B, ...) told apart by sound; see speakers.txt. Words in [ ] were said while another voice was speaking. ==\n" }
         var line: [SpokenWord] = []; var last: Double? = nil
         func flush() {
@@ -184,11 +186,41 @@ enum Helper {
         let g = generator(video, maxWidth: 480)
         let times = stride(from: 0.0, to: dur, by: 0.5).map { $0 }
         var k = 0
+        var change: [(Double, Double)] = [], before: [UInt8]? = nil
         while k * 12 < times.count {
             let fs = await frames(g, times: Array(times[(k * 12)..<min(times.count, k * 12 + 12)]))
             if !fs.isEmpty { try write(try tile(fs), to: work.appendingPathComponent(String(format: "sheets/s%03d.jpg", k + 1))) }
+            for (cg, t) in fs {
+                let now = small(cg)
+                if let b = before, b.count == now.count { change.append((t, zip(b, now).reduce(0.0) { $0 + abs(Double($1.0) - Double($1.1)) } / Double(now.count) / 2.55)) }
+                before = now
+            }
             k += 1
         }
         print("contact sheets: \(k) (each covers 6.0 s at 2 frames a second)")
+        try motion(change).write(to: work.appendingPathComponent("motion.txt"), atomically: true, encoding: .utf8)
+    }
+
+    /// A frame as 64 by 36 grey levels, for measuring how much the picture changes.
+    static func small(_ cg: CGImage) -> [UInt8] {
+        let w = 64, h = 36
+        var px = [UInt8](repeating: 0, count: w * h)
+        px.withUnsafeMutableBytes { buf in
+            guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return }
+            ctx.interpolationQuality = .medium; ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        return px
+    }
+
+    /// How much the picture changes from one half second to the next, and where it changes most: where to look closely.
+    static func motion(_ c: [(Double, Double)]) -> String {
+        var out = ["== How much the picture changes from the frame half a second before (0 none, 100 all of it). Bodies moving show as change; so do camera moves and cuts. ==", ""]
+        let top = max(0.5, c.map { $0.1 }.max() ?? 0)
+        let peaks = c.indices.filter { i in c[i].1 >= top * 0.35 && (i == 0 || c[i].1 >= c[i - 1].1) && (i == c.count - 1 || c[i].1 > c[i + 1].1) }
+            .sorted { c[$0].1 > c[$1].1 }.prefix(15).sorted()
+        out.append("Most change at: " + (peaks.isEmpty ? "nowhere in particular (a still picture)" : peaks.map { String(format: "%.1f s", c[$0].0) }.joined(separator: ", ")))
+        out.append("")
+        for (t, v) in c { out.append(String(format: "%7.1f  %5.1f  %@", t, v, String(repeating: "#", count: Int((v / top * 30).rounded())))) }
+        return out.joined(separator: "\n") + "\n"
     }
 }

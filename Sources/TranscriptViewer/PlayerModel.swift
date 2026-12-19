@@ -138,7 +138,9 @@ enum LoopMode: String, CaseIterable, Identifiable {
     var genSteps = 4
     var genNeedsPython = false     // the layout step found no Python 3: offer Apple's developer tools
     /// Advice to guide the Mondada transcript of this clip (who is who, what to look at, terms to use); kept for each video.
-    var genAdvice: String = "" { didSet { if let v = videoURL?.path { var a = UserDefaults.standard.dictionary(forKey: "genAdvice") as? [String: String] ?? [:]; a[v] = genAdvice.isEmpty ? nil : genAdvice; UserDefaults.standard.set(a, forKey: "genAdvice") } } }
+    var genAdvice: String = "" { didSet { if let v = videoURL, genAdvice != oldValue { ClipNotes.setDescription(genAdvice, for: v) } } }
+    /// On: this clip has no talk, and its Mondada transcript describes the conduct alone; kept for each video.
+    var genNoTalk = false { didSet { if let v = videoURL, genNoTalk != oldValue { ClipNotes.setNoTalk(genNoTalk, for: v) } } }
     /// The language of the clip for speech recognition, kept between launches.
     var genLanguage: String = UserDefaults.standard.string(forKey: "genLanguage") ?? NativeWords.defaultLanguage { didSet { UserDefaults.standard.set(genLanguage, forKey: "genLanguage") } }
     /// Goes up when a setting kept outside this state changes (the recogniser, speaker detection), so that views reading it redraw.
@@ -307,7 +309,8 @@ enum LoopMode: String, CaseIterable, Identifiable {
                 return
             }
             self.videoURL = url
-            self.genAdvice = (UserDefaults.standard.dictionary(forKey: "genAdvice") as? [String: String])?[url.path] ?? ""
+            self.genAdvice = ClipNotes.description(url)
+            self.genNoTalk = ClipNotes.noTalk(url)
             self.duration = dur
             self.videoSize = size
             self.player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
