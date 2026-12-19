@@ -50,7 +50,8 @@ enum KeyStore {
 }
 
 extension AppState {
-    var maker: Maker { Maker(rawValue: UserDefaults.standard.string(forKey: "maker") ?? "") ?? .cli }
+    var maker: Maker { Self.makerNow }
+    static var makerNow: Maker { Maker(rawValue: UserDefaults.standard.string(forKey: "maker") ?? "") ?? .cli }
     static func model(for m: Maker) -> String {
         let v = (UserDefaults.standard.string(forKey: "model.\(m.rawValue)") ?? "").trimmingCharacters(in: .whitespaces)
         return v.isEmpty ? m.defaultModel : v
@@ -58,16 +59,19 @@ extension AppState {
     func model(for m: Maker) -> String { AppState.model(for: m) }
     var claudeToolFound: Bool { ClaudeTool.path != nil }
     /// What stops a Mondada transcript being made with the present settings; nil when nothing does.
-    var makerProblem: String? {
+    var makerProblem: String? { Self.makerProblemNow }
+    static var makerProblemNow: String? {
+        let maker = makerNow
         switch maker {
-        case .cli: return claudeToolFound ? nil : "The Claude tool is not on this Mac. Set it up in Settings (⌘,), enter an API key there, or make the talk only."
+        case .cli: return ClaudeTool.path != nil ? nil : "The Claude tool is not on this Mac. Set it up in Settings (⌘,), enter an API key there, or make the talk only."
         case .anthropic, .openai: return KeyStore.has(maker) ? nil : "No \(maker.company) API key is saved. Enter one in Settings (⌘,)."
         }
     }
     /// Settings handed to generate.sh. The key goes in the environment of that one process only.
-    func makerEnvironment() -> [String: String] {
+    func makerEnvironment() -> [String: String] { Self.makerEnvironmentNow() }
+    static func makerEnvironmentNow() -> [String: String] {
         var e = ProcessInfo.processInfo.environment
-        let m = maker
+        let m = makerNow
         e["TV_PROVIDER"] = m.rawValue
         if m != .cli || UserDefaults.standard.string(forKey: "model.cli") != nil { e["TV_MODEL"] = model(for: m) }
         if m != .cli, let k = KeyStore.get(m) { e["TV_API_KEY"] = k }

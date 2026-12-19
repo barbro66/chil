@@ -22,6 +22,7 @@ extension AppState {
     }
 
     func beginEdit(_ line: TLine) {
+        if blockedReadOnly() { return }
         guard !genRunning, let side = sidecarURL, let lines = fileLines(side), let r = span(of: line, in: lines) else { return }
         player.pause()
         editOriginal = Array(lines[r]); editStart = r.lowerBound
@@ -56,6 +57,7 @@ extension AppState {
 extension AppState {
     /// Renames a speaker throughout the transcript file. Returns a message when it could not.
     func renameSpeaker(_ old: String, to raw: String) -> String? {
+        if readOnly { return "This transcript is open read-only, as someone else is editing it." }
         let new = raw.trimmingCharacters(in: .whitespaces).uppercased()
         guard !new.isEmpty, new.range(of: "^[A-Z0-9ÆØÅÄÖÜ]+$", options: .regularExpression) != nil else { return "Use letters and digits only, with no spaces." }
         if new == old { return nil }

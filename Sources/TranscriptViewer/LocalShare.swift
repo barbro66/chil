@@ -361,6 +361,7 @@ extension AppState {
 
     /// Changes from the browsers. Each writes the transcript file and reads it again, which tells every page.
     func shareAPI(_ what: String, _ b: [String: Any]) -> (Int, [String: Any]) {
+        if readOnly { return (409, ["error": "The transcript is open read-only in Chil, as someone else is editing it."]) }
         guard let side = sidecarURL, var file = fileLines(side) else { return (500, ["error": "The transcript file could not be read."]) }
         func save() -> (Int, [String: Any]) {
             do { try file.joined(separator: "\n").write(to: side, atomically: true, encoding: .utf8) } catch { return (500, ["error": "The file could not be written."]) }

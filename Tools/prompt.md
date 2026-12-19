@@ -6,6 +6,7 @@ Work only in the current folder. It holds:
 - `asr.txt`: the words with times from one pass of the speech recognition built into macOS. The first line of the file says which recogniser made it. With Whisper, a word with `?` after its time was heard with low confidence: treat it as an uncertain hearing. The macOS recogniser gives no such mark, so there treat odd words as uncertain. `silences.txt`: stretches where the sound level is low (start, end, length).
 - `speakers.txt` (only if speakers were told apart): voice turns found from the sound alone, lettered A, B, ..., and the stretches where two voices overlap. In `asr.txt` each line then starts with its voice letter and words said in overlap are in square brackets. A letter is a voice, not a person: use it as evidence together with the frames and the talk, not as the answer. Where a voice changes inside a turn, check whether the speaker really changed.
 - `sheets/sNNN.jpg`: contact sheets, 2 frames a second, each frame stamped with its time.
+- `motion.txt`: how much the picture changes every half second, and the moments where it changes most. Use it to choose where to look closely with `./frames` and `./closeup`.
 - `tools/method.md`, `tools/spec-format.md`, `tools/example-spec.py`: the method, the format of the file you write, and a real example.
 
 Commands you may run:

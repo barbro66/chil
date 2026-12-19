@@ -162,6 +162,7 @@ enum TranscriptImport {
 
 extension AppState {
     func importTranscript() {
+        if blockedReadOnly() { return }
         guard !genRunning, let video = videoURL, let side = sidecarURL else { return }
         let p = NSOpenPanel()
         p.title = "Import Transcript"; p.prompt = "Import"; p.allowedContentTypes = [.plainText, .text]; p.allowsOtherFileTypes = true

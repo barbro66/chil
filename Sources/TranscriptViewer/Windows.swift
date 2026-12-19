@@ -24,7 +24,7 @@ import AppKit
 
     /// Opens a clip: brings forward the window that already has it, uses an empty window, or opens a new one.
     func open(_ url: URL, preferring here: AppState? = nil) {
-        let u = url.standardizedFileURL
+        let u = ChilFile.video(in: url.standardizedFileURL).standardizedFileURL
         if let w = windows.first(where: { $0.videoURL?.standardizedFileURL == u }) { w.window?.makeKeyAndOrderFront(nil); return }
         if let h = here, h.videoURL == nil { h.open(u); return }
         if let e = windows.first(where: { $0.videoURL == nil && !$0.opening }) { e.open(u); e.window?.makeKeyAndOrderFront(nil); return }
@@ -135,6 +135,9 @@ extension FocusedValues {
 /// Files opened from the Finder or with `open`: each goes to its own window.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Closing the last window quits Chil, as with a single-window app.
+    func applicationDidFinishLaunching(_ n: Notification) { ChilLinks.shared.start() }
+    /// Chil quits: the notes saying who has a transcript open go.
+    func applicationWillTerminate(_ n: Notification) { MainActor.assumeIsolated { for w in AppPrefs.shared.windows { w.sharedClosed() } } }
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
     func application(_ app: NSApplication, open urls: [URL]) {
         for u in urls where u.isFileURL { AppPrefs.shared.open(u) }

@@ -176,7 +176,7 @@ extension AppState {
                 let words = try await NativeWords.recognise(video: video, language: lang) { text in
                     DispatchQueue.main.async { self.genStep = text; self.genLog = [text] }
                 }
-                if words.isEmpty { throw WordsError("No words were recognised in this clip. Check that the language (\(NativeWords.name(lang))) is right.") }
+                if words.isEmpty { throw WordsError("No words were recognised in this clip. Check that the language (\(NativeWords.name(lang))) is right. For a clip without talk, make a Mondada transcript: it describes the conduct.") }
                 let text = NativeWords.sidecar(words: words, videoName: video.lastPathComponent, duration: dur, size: size, language: lang)
                 failure = await MainActor.run { () -> String? in
                     if self.genCancelled { return nil }
