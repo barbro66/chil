@@ -36,7 +36,15 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>NSSpeechRecognitionUsageDescription</key><string>Chil recognises the words in your video on this Mac to make a transcript.</string><key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDocumentTypes</key><array><dict>
 <key>CFBundleTypeName</key><string>Video</string><key>CFBundleTypeRole</key><string>Viewer</string>
-<key>LSItemContentTypes</key><array><string>public.movie</string></array></dict></array>
+<key>LSItemContentTypes</key><array><string>public.movie</string></array></dict>
+<dict><key>CFBundleTypeName</key><string>Chil File</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSHandlerRank</key><string>Owner</string>
+<key>LSTypeIsPackage</key><true/><key>CFBundleTypeIconFile</key><string>Chil</string>
+<key>LSItemContentTypes</key><array><string>dk.ku.di.transcriptviewer.chil</string></array></dict></array>
+<key>UTExportedTypeDeclarations</key><array><dict>
+<key>UTTypeIdentifier</key><string>dk.ku.di.transcriptviewer.chil</string><key>UTTypeDescription</key><string>Chil File</string>
+<key>UTTypeConformsTo</key><array><string>com.apple.package</string><string>public.composite-content</string></array>
+<key>UTTypeIconFile</key><string>Chil</string>
+<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>chil</string></array></dict></dict></array>
 </dict></plist>
 P
 codesign --force -s - "$APP" 2>&1

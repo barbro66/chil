@@ -216,6 +216,7 @@ struct LeftPane: View {
                 OverviewBar().frame(height: 36).padding(.top, 6)
                 KeyRow().padding(.top, 3)
                 Controls().padding(.top, 8).padding(.bottom, 12)
+                SharedNotices()
                 if let m = s.message { Text(m).font(Th.ui(13)).foregroundStyle(Th.mut).padding(.bottom, 8) }
                 if let m = s.trimMessage { Text(m).font(Th.ui(13)).foregroundStyle(Th.mut).padding(.bottom, 8) }
                 if !s.visibleTracks.isEmpty {
